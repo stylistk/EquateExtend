@@ -7,29 +7,13 @@ allprojects {
     }
 }
 
-// The build number only advances when an APK is actually built, so running
-// tests or lint does not consume version codes.  nextVersionCode is persisted
-// in version.properties.
+// The release version lives in version.properties as plain values, so both
+// local builds and F-Droid read the same number without running Gradle.
 def versionPropsFile = new File(rootProject.projectDir, 'version.properties')
-int currentVersionCode
-if (versionPropsFile.exists()) {
-    def props = new Properties()
-    versionPropsFile.withInputStream { props.load(it) }
-    currentVersionCode = props.getProperty('nextVersionCode', '42') as Integer
-} else {
-    currentVersionCode = 42
-}
-boolean isApkBuild = gradle.startParameter.taskNames.any {
-    def t = it.toLowerCase()
-    t.contains('assemble') || t.contains('bundle')
-}
-int nextVersionCode = isApkBuild ? currentVersionCode + 1 : currentVersionCode
-if (isApkBuild) {
-    // Persist immediately so the next build cannot reuse the number.
-    def outProps = new Properties()
-    outProps.setProperty('nextVersionCode', nextVersionCode.toString())
-    versionPropsFile.withWriter { outProps.store(it, 'Auto-incremented build version') }
-}
+def versionProps = new Properties()
+versionPropsFile.withInputStream { versionProps.load(it) }
+int appVersionCode = versionProps.getProperty('versionCode', '1') as Integer
+def appVersionName = versionProps.getProperty('versionName', '1.0')
 
 android {
     namespace "com.stylistk.equateextend"
@@ -62,8 +46,8 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
-        versionCode nextVersionCode
-        versionName "2.1.0 beta 1"
+        versionCode appVersionCode
+        versionName appVersionName
     }
     buildTypes {
         release {
@@ -103,6 +87,6 @@ dependencies {
 // Name the APK after the version so builds never overwrite each other.
 android.applicationVariants.all { variant ->
     variant.outputs.all { output ->
-        output.outputFileName = "equateextend_2.1.0-beta1.apk"
+        output.outputFileName = "equateextend-${appVersionCode}.apk"
     }
 }
