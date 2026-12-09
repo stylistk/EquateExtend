@@ -1,4 +1,4 @@
-package com.llamacorp.equate.test;
+package com.stylistk.equateextend.test;
 
 
 import android.content.Context;
@@ -9,11 +9,11 @@ import android.support.test.espresso.matcher.ViewMatchers;
 import android.support.test.runner.AndroidJUnit4;
 import android.view.Gravity;
 
-import com.llamacorp.equate.R;
-import com.llamacorp.equate.ResourceArrayParser;
-import com.llamacorp.equate.test.IdlingResource.ViewPagerIdlingResource;
-import com.llamacorp.equate.view.CalcActivity;
-import com.llamacorp.equate.view.IdlingResource.SimpleIdlingResource;
+import com.stylistk.equateextend.R;
+import com.stylistk.equateextend.ResourceArrayParser;
+import com.stylistk.equateextend.test.IdlingResource.ViewPagerIdlingResource;
+import com.stylistk.equateextend.view.CalcActivity;
+import com.stylistk.equateextend.view.IdlingResource.SimpleIdlingResource;
 
 import org.junit.After;
 import org.junit.Before;
@@ -41,16 +41,16 @@ import static android.support.test.espresso.matcher.ViewMatchers.withEffectiveVi
 import static android.support.test.espresso.matcher.ViewMatchers.withId;
 import static android.support.test.espresso.matcher.ViewMatchers.withParent;
 import static android.support.test.espresso.matcher.ViewMatchers.withText;
-import static com.llamacorp.equate.test.EspressoTestUtils.assertExpressionEquals;
-import static com.llamacorp.equate.test.EspressoTestUtils.checkUnitButtonVisible;
-import static com.llamacorp.equate.test.EspressoTestUtils.checkUnitButtonVisibleWithArrow;
-import static com.llamacorp.equate.test.EspressoTestUtils.clickButtons;
-import static com.llamacorp.equate.test.EspressoTestUtils.clickPrevAnswer;
-import static com.llamacorp.equate.test.EspressoTestUtils.clickUnit;
-import static com.llamacorp.equate.test.EspressoTestUtils.getPagerIdle;
-import static com.llamacorp.equate.test.EspressoTestUtils.longClickUnit;
-import static com.llamacorp.equate.test.EspressoTestUtils.resetCalculator;
-import static com.llamacorp.equate.test.EspressoTestUtils.selectUnitTypeDirect;
+import static com.stylistk.equateextend.test.EspressoTestUtils.assertExpressionEquals;
+import static com.stylistk.equateextend.test.EspressoTestUtils.checkUnitButtonVisible;
+import static com.stylistk.equateextend.test.EspressoTestUtils.checkUnitButtonVisibleWithArrow;
+import static com.stylistk.equateextend.test.EspressoTestUtils.clickButtons;
+import static com.stylistk.equateextend.test.EspressoTestUtils.clickPrevAnswer;
+import static com.stylistk.equateextend.test.EspressoTestUtils.clickUnit;
+import static com.stylistk.equateextend.test.EspressoTestUtils.getPagerIdle;
+import static com.stylistk.equateextend.test.EspressoTestUtils.longClickUnit;
+import static com.stylistk.equateextend.test.EspressoTestUtils.resetCalculator;
+import static com.stylistk.equateextend.test.EspressoTestUtils.selectUnitTypeDirect;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.hasToString;
 import static org.hamcrest.Matchers.is;

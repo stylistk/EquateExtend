@@ -1,4 +1,4 @@
-package com.llamacorp.equate.test;
+package com.stylistk.equateextend.test;
 
 import android.app.Activity;
 import android.content.Context;
@@ -11,7 +11,7 @@ import android.support.test.rule.ActivityTestRule;
 import android.util.Log;
 import android.view.View;
 
-import com.llamacorp.equate.view.CalcActivity;
+import com.stylistk.equateextend.view.CalcActivity;
 
 import org.hamcrest.Matcher;
 

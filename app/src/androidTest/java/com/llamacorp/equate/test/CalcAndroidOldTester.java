@@ -1,4 +1,4 @@
-//package com.llamacorp.equate.test;
+//package com.stylistk.equateextend.test;
 //
 //import android.annotation.TargetApi;
 //import android.app.Instrumentation;
@@ -19,11 +19,11 @@
 //import android.widget.ListView;
 //import android.widget.TextView;
 //
-//import com.llamacorp.equate.R;
-//import com.llamacorp.equate.view.CalcActivity;
-//import com.llamacorp.equate.view.ConvKeysFragment;
-//import com.llamacorp.equate.view.EditTextDisplay;
-//import com.llamacorp.equate.view.ResultListFragment;
+//import com.stylistk.equateextend.R;
+//import com.stylistk.equateextend.view.CalcActivity;
+//import com.stylistk.equateextend.view.ConvKeysFragment;
+//import com.stylistk.equateextend.view.EditTextDisplay;
+//import com.stylistk.equateextend.view.ResultListFragment;
 //
 //import junit.framework.ComparisonFailure;
 //

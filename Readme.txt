@@ -1,5 +1,5 @@
-Get on the Play store here:
-https://play.google.com/store/apps/details?id=com.llamacorp.equate&hl=en
+Get Equate Extend on GitHub:
+https://github.com/stylistk/EquateExtend
 
 Unit converting calculator app for android.  
 

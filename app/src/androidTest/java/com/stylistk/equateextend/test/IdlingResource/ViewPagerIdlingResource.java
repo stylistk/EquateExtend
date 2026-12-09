@@ -1,4 +1,4 @@
-package com.llamacorp.equate.test.IdlingResource;
+package com.stylistk.equateextend.test.IdlingResource;
 
 import android.support.test.espresso.IdlingResource;
 import android.support.v4.view.ViewPager;

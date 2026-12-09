@@ -30,7 +30,7 @@ class Preview {
 	 * @param expr      is the expression that will be solved
 	 * @param numFormat is the desired number format of the expression to be
 	 *                  solved.  Set to
-	 *                  {@link com.llamacorp.equate.Expression.NumFormat#ENGINEERING}
+	 *                  {@link com.stylistk.equateextend.Expression.NumFormat#ENGINEERING}
 	 *                  to display an SI suffix in the result.
 	 */
 	public void set(Expression expr, Expression.NumFormat numFormat) {
@@ -57,7 +57,7 @@ class Preview {
 	 *
 	 * @param suffixColor is the color of the SI suffix if the result in the
 	 *                    preview is set to
-	 *                    {@link com.llamacorp.equate.Expression.NumFormat#ENGINEERING}
+	 *                    {@link com.stylistk.equateextend.Expression.NumFormat#ENGINEERING}
 	 * @return an HTML formatted result with the SI suffix in brackets if
 	 * applicable
 	 */

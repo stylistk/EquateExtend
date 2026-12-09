@@ -1,4 +1,4 @@
-package com.llamacorp.equate.test;
+package com.stylistk.equateextend.test;
 import android.support.test.espresso.UiController;
 import android.support.test.espresso.ViewAction;
 import android.support.test.espresso.ViewInteraction;
@@ -10,8 +10,8 @@ import android.view.ViewConfiguration;
 import android.widget.EditText;
 import android.widget.ListView;
 
-import com.llamacorp.equate.R;
-import com.llamacorp.equate.test.IdlingResource.ViewPagerIdlingResource;
+import com.stylistk.equateextend.R;
+import com.stylistk.equateextend.test.IdlingResource.ViewPagerIdlingResource;
 
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -54,7 +54,7 @@ public class EspressoTestUtils {
 		// register an idling resource that will wait until a page settles before
 		// doing anything next (such as clicking a unit within it)
 		ViewPager vp = (ViewPager) activityTestRule.getActivity()
-				  .findViewById(com.llamacorp.equate.R.id.unit_pager);
+				  .findViewById(com.stylistk.equateextend.R.id.unit_pager);
 		return new ViewPagerIdlingResource(vp, "unit_pager");
 	}
 

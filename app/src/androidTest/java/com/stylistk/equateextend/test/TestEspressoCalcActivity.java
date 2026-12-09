@@ -1,11 +1,11 @@
-package com.llamacorp.equate.test;
+package com.stylistk.equateextend.test;
 
 
 import android.support.test.espresso.Espresso;
 import android.support.test.runner.AndroidJUnit4;
 
-import com.llamacorp.equate.test.IdlingResource.ViewPagerIdlingResource;
-import com.llamacorp.equate.view.CalcActivity;
+import com.stylistk.equateextend.test.IdlingResource.ViewPagerIdlingResource;
+import com.stylistk.equateextend.view.CalcActivity;
 
 import org.junit.After;
 import org.junit.Before;
@@ -17,16 +17,16 @@ import static android.support.test.espresso.Espresso.onView;
 import static android.support.test.espresso.Espresso.registerIdlingResources;
 import static android.support.test.espresso.action.ViewActions.click;
 import static android.support.test.espresso.matcher.ViewMatchers.withText;
-import static com.llamacorp.equate.test.EspressoTestUtils.assertExpressionEquals;
-import static com.llamacorp.equate.test.EspressoTestUtils.assertResultPreviewEquals;
-import static com.llamacorp.equate.test.EspressoTestUtils.assertResultPreviewInvisible;
-import static com.llamacorp.equate.test.EspressoTestUtils.clickButtons;
-import static com.llamacorp.equate.test.EspressoTestUtils.clickPrevAnswer;
-import static com.llamacorp.equate.test.EspressoTestUtils.clickPrevQuery;
-import static com.llamacorp.equate.test.EspressoTestUtils.clickUnit;
-import static com.llamacorp.equate.test.EspressoTestUtils.getPagerIdle;
-import static com.llamacorp.equate.test.EspressoTestUtils.selectUnitTypeDirect;
-import static com.llamacorp.equate.test.EspressoTestUtils.setUp;
+import static com.stylistk.equateextend.test.EspressoTestUtils.assertExpressionEquals;
+import static com.stylistk.equateextend.test.EspressoTestUtils.assertResultPreviewEquals;
+import static com.stylistk.equateextend.test.EspressoTestUtils.assertResultPreviewInvisible;
+import static com.stylistk.equateextend.test.EspressoTestUtils.clickButtons;
+import static com.stylistk.equateextend.test.EspressoTestUtils.clickPrevAnswer;
+import static com.stylistk.equateextend.test.EspressoTestUtils.clickPrevQuery;
+import static com.stylistk.equateextend.test.EspressoTestUtils.clickUnit;
+import static com.stylistk.equateextend.test.EspressoTestUtils.getPagerIdle;
+import static com.stylistk.equateextend.test.EspressoTestUtils.selectUnitTypeDirect;
+import static com.stylistk.equateextend.test.EspressoTestUtils.setUp;
 
 @RunWith(AndroidJUnit4.class)
 public class TestEspressoCalcActivity {

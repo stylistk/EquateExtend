@@ -95,7 +95,7 @@ test:
 
         # run tests  against the emulator.9
         - ./gradlew connectedAndroidTest -PdisablePreDex
-        # run the JUnit tests located in app\src\test\java\com\llamacorp
+        # run the JUnit tests located in app\src\test\java\com\stylistk\equateextend
         - ./gradlew test
 
         # copy the test results to the test results directory.
