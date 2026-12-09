@@ -1,5 +1,0 @@
-• Currency rate fetching fixed
-• Currency provider selection added
-• Merged unit search & display dialog
-• Full aesthetic overhaul
-• Theme selection added

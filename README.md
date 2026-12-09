@@ -1,22 +1,37 @@
 # Equate Extend
 
-Equate Extend is an open source unit converting calculator for Android. Do arithmetic and convert between units in one go: type a value, pick a unit, then pick the unit you want it in.
+## Multifunction Unit Conversion Calculator
 
-It is a fork of [Equate](https://github.com/EvanRespaut/Equate) by Evan Respaut, with a redesigned interface, a theme selector, and a reworked currency rate system.
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="180" alt="Main calculator screen" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="180" alt="Settings sidebar" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="180" alt="Currency selection" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="180" alt="Unit search and display" />
+</p>
+
+Equate Extend is an open source unit converting calculator designed for efficiency and simplicity. Do arithmetic and convert between units in one go: type a value, pick a unit, then pick the unit you want it in.
+
+For example, to convert 1/4 cup into tablespoons, type 1÷4, tap cup, and then tap tbsp. To convert BTC to USD, type your value, tap BTC, and then tap USD.
+
+It is a fork of [Equate](https://github.com/EvanRespaut/Equate) by Evan Respaut, with a redesigned interface, consolidated functions, a theme selector, and a fixed and improved currency rate system. Rates refresh at most every 90 minutes, or on demand by switching to the currency category or swiping down on the keypad.
 
 ## Features
 
-- Unit conversions for length, weight, temperature, area, volume, time, and more
+- 15 different unit types, including 148 currencies
+- Over 130 units to convert between
+- Instant result preview
+- Customizable unit buttons
+- Semi-scientific calculator
+- Order of operations
+- Operation history, with recall
+- Smart parentheses
 - Live currency rates from several public providers
 - Choose which currency providers are used and in what order
-- Light, dark, and system theme
-- Calculation history with recall
-- Smart parentheses and order of operations
-- Customizable unit keys
+- Light, dark, and system-based theme options
 
 ## Install
 
-Download the latest APK from the [Releases](../../releases) page and open it on your device. You may need to allow installation from your browser or file manager.
+Download the latest APK from the [Releases](https://github.com/stylistk/EquateExtend/releases) page and open it on your device. You may need to allow installation from your browser or file manager.
 
 F-Droid listing: coming soon.
 
@@ -32,12 +47,12 @@ The APK is written to `app/build/outputs/apk/debug/`.
 
 ## Privacy
 
-Equate Extend has no ads, no accounts, and no analytics. See [PrivacyPolicy](PrivacyPolicy) for details.
+Equate Extend has no ads, no accounts, and no analytics. It only needs internet access to fetch currency rates, which you can tweak or even disable entirely. See [PrivacyPolicy](PrivacyPolicy) for details.
 
 ## Credits
 
 - Original Equate by Evan Respaut
-- Equate Extend by the Equate Extend contributors
+- Equate Extend by stylistk
 
 ## License
 
