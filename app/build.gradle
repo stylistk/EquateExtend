@@ -17,8 +17,7 @@ def appVersionName = versionProps.getProperty('versionName', '1.0')
 
 android {
     namespace "com.stylistk.equateextend"
-    compileSdkVersion 34
-    buildToolsVersion "34.0.0"
+    compileSdk 37
 
     // Release signing is read from keystore.properties in the project root:
     //   storeFile=my-release.jks  storePassword=...  keyAlias=...  keyPassword=...
@@ -39,10 +38,9 @@ android {
 
     defaultConfig {
         applicationId "com.stylistk.equateextend"
-        minSdkVersion 21
-        targetSdkVersion 34
+        minSdk 21
+        targetSdk 37
 
-        testApplicationId "com.stylistk.equateextend.test"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
@@ -85,8 +83,10 @@ dependencies {
 }
 
 // Name the APK after the version so builds never overwrite each other.
-android.applicationVariants.all { variant ->
-    variant.outputs.all { output ->
-        output.outputFileName = "equateextend-${appVersionCode}.apk"
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.outputs.each { output ->
+            output.outputFileName.set("equateextend-${appVersionCode}.apk")
+        }
     }
 }
