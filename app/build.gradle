@@ -1,0 +1,108 @@
+apply plugin: 'com.android.application'
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+// The build number only advances when an APK is actually built, so running
+// tests or lint does not consume version codes.  nextVersionCode is persisted
+// in version.properties.
+def versionPropsFile = new File(rootProject.projectDir, 'version.properties')
+int currentVersionCode
+if (versionPropsFile.exists()) {
+    def props = new Properties()
+    versionPropsFile.withInputStream { props.load(it) }
+    currentVersionCode = props.getProperty('nextVersionCode', '42') as Integer
+} else {
+    currentVersionCode = 42
+}
+boolean isApkBuild = gradle.startParameter.taskNames.any {
+    def t = it.toLowerCase()
+    t.contains('assemble') || t.contains('bundle')
+}
+int nextVersionCode = isApkBuild ? currentVersionCode + 1 : currentVersionCode
+if (isApkBuild) {
+    // Persist immediately so the next build cannot reuse the number.
+    def outProps = new Properties()
+    outProps.setProperty('nextVersionCode', nextVersionCode.toString())
+    versionPropsFile.withWriter { outProps.store(it, 'Auto-incremented build version') }
+}
+
+android {
+    namespace "com.stylistk.equateextend"
+    compileSdkVersion 34
+    buildToolsVersion "34.0.0"
+
+    // Release signing is read from keystore.properties in the project root:
+    //   storeFile=my-release.jks  storePassword=...  keyAlias=...  keyPassword=...
+    // Without that file the release build stays unsigned instead of failing.
+    def keystorePropsFile = rootProject.file("keystore.properties")
+    if (keystorePropsFile.exists()) {
+        def keystoreProps = new Properties()
+        keystorePropsFile.withInputStream { keystoreProps.load(it) }
+        signingConfigs {
+            release {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    defaultConfig {
+        applicationId "com.stylistk.equateextend"
+        minSdkVersion 21
+        targetSdkVersion 34
+
+        testApplicationId "com.stylistk.equateextend.test"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables.useSupportLibrary = true
+
+        versionCode nextVersionCode
+        versionName "2.1.0 beta 1"
+    }
+    buildTypes {
+        release {
+            shrinkResources false
+            minifyEnabled false
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
+                    'proguard-rules.pro'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    productFlavors {
+    }
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    implementation 'androidx.viewpager2:viewpager2:1.0.0'
+    implementation 'androidx.fragment:fragment:1.6.2'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.mockito:mockito-core:5.11.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+    androidTestImplementation 'androidx.test.espresso:espresso-core:3.5.1'
+}
+
+// Name the APK after the version so builds never overwrite each other.
+android.applicationVariants.all { variant ->
+    variant.outputs.all { output ->
+        output.outputFileName = "equateextend_2.1.0-beta1.apk"
+    }
+}

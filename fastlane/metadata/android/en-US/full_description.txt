@@ -1,0 +1,5 @@
+Equate Extend is a unit converting calculator: do arithmetic and convert between length, weight, temperature, area, volume and currencies.
+
+Currency rates come from several public providers, so you can choose which ones the app uses and in which order. A light, dark or system theme is available, and the calculator keeps a history of your results.
+
+Originally a fork of EvanRespaut's Equate.

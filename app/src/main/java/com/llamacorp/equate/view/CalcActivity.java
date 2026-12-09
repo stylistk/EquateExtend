@@ -1,0 +1,1161 @@
+package com.stylistk.equateextend.view;
+
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.preference.PreferenceManager;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import com.google.android.material.navigation.NavigationView;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentStatePagerAdapter;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.GravityCompat;
+import androidx.viewpager.widget.ViewPager;
+import androidx.drawerlayout.widget.DrawerLayout;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.MenuItem;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.TextView;
+
+import com.stylistk.equateextend.Calculator;
+import com.stylistk.equateextend.R;
+import com.stylistk.equateextend.view.ConvKeysFragment.OnConvertKeySelectedListener;
+import com.stylistk.equateextend.view.UnitSelectorDialogBuilder;
+import com.viewpagerindicator.TabPageIndicator;
+
+import java.util.HashSet;
+import java.util.Set;
+
+public class CalcActivity extends AppCompatActivity
+		  implements ResultListFragment.UnitSelectListener, OnConvertKeySelectedListener,
+		  NavigationView.OnNavigationItemSelectedListener {
+	// Fixes Resources$NotFoundException on API < 19 when using vector drawables
+	static {	AppCompatDelegate.setCompatVectorFromResourcesEnabled(true); }
+	private static final String PRIVATE_PREF = "equate_app";
+	private static final String VERSION_KEY = "version_number";
+
+	// Set while a theme choice reloads the activity, so the theme dialog is
+	// shown again afterwards instead of appearing to close on the user.
+	private static boolean sReopenThemeDialog = false;
+
+	private static final int[] BUTTON_IDS = {
+			  R.id.zero_button, R.id.one_button, R.id.two_button, R.id.three_button,
+			  R.id.four_button, R.id.five_button, R.id.six_button, R.id.seven_button,
+			  R.id.eight_button, R.id.nine_button,
+
+			  R.id.plus_button,
+			  R.id.minus_button,
+			  R.id.multiply_button,
+			  R.id.divide_button,
+			  R.id.percent_button,
+
+			  R.id.decimal_button,
+			  R.id.equals_button,
+			  //		R.id.ee_button,
+			  //		R.id.power_button,
+
+			  R.id.clear_button,
+
+			  R.id.open_para_button,
+			  R.id.close_para_button,
+
+	};
+	private Context mAppContext;  //used for toasts and the like
+
+	private ResultListFragment mResultListFrag;   //scroll-able history
+	private EditTextDisplay mDisplay;      //main display
+	private ViewPager mUnitTypeViewPager;         //controls and displays UnitType
+	private DynamicTextView mResultPreview;   //Result preview
+	private UnitSelectorDialogBuilder mUnitSelectorDialog;
+
+	// (Used for test) Idling Resource which will be null in production.
+
+
+	private Button mEqualsButton; //used for changing color
+	//main calculator object
+	private Calculator mCalc;
+	//Crude fix: used to tell the ConvKeyViewPager what unit to select after
+	// scrolling to correct UnitType
+	private int unitPosToSelectAfterScroll = -1;
+
+	// Drag-to-refresh for currency rates: drag down over the keypad
+	private ImageView mRefreshIcon;
+	private int mRefreshIconHeight = 0;
+	private View mKeypad;
+	private float mDragStartY = -1f;
+	private float mDragStartX = -1f;
+	private boolean mIsDragging = false;
+	private int mTouchSlop;
+	private int mRefreshThreshold;
+	private int mMaxPull;
+
+	/**
+	 * Sidebar colors: white with black text/icons in light theme, black with
+	 * white ones in dark.  The nav header keeps its own amber styling.
+	 */
+	private void applyNavigationTheme(NavigationView nav) {
+		boolean light = ThemeHelper.isLight(this);
+		nav.setBackgroundColor(light ? Color.WHITE : Color.BLACK);
+		ColorStateList itemColor = ColorStateList.valueOf(light ? Color.BLACK : Color.WHITE);
+		nav.setItemTextColor(itemColor);
+		nav.setItemIconTintList(itemColor);
+		// Sun in light, moon in dark.  "Follow system" resolves to the
+		// system's current mode through isLight().
+		MenuItem themeItem = nav.getMenu().findItem(R.id.nav_theme);
+		if (themeItem != null) {
+			themeItem.setIcon(light ? R.drawable.ic_sun_white : R.drawable.ic_moon_white);
+		}
+	}
+
+	@Override
+	protected void onCreate(Bundle savedInstanceState) {
+		// Pick the light/dark resource set before anything is inflated.
+		ThemeHelper.applyNightMode(this);
+		super.onCreate(savedInstanceState);
+		mAppContext = this;
+		setContentView(R.layout.drawer_layout);
+		ThemeHelper.applySystemBars(this);
+
+		// Refresh icon for drag-to-refresh on keypad.  At most 50dp wide and
+		// kept just above the top edge so it slides in as the finger drags.
+		mRefreshIcon = new ImageView(this);
+		mRefreshIcon.setImageResource(android.R.drawable.ic_popup_sync);
+		mRefreshIcon.setColorFilter(ThemeHelper.isLight(this) ? Color.BLACK : 0xFFFFBB00,
+				  android.graphics.PorterDuff.Mode.SRC_IN);
+		mRefreshIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+		mRefreshIcon.setClickable(false);
+		mRefreshIcon.setFocusable(false);
+		mRefreshIcon.setVisibility(View.GONE);
+		FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(
+				ViewUtils.dpToPx(this, 50), ViewUtils.dpToPx(this, 50));
+		iconParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+		// Add it to the activity content, not the DrawerLayout: as a drawer
+		// child it could win the drawer's touch test and swallow menu taps.
+		((ViewGroup) findViewById(android.R.id.content)).addView(mRefreshIcon, iconParams);
+
+		mTouchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+		mRefreshThreshold = ViewUtils.dpToPx(this, 120);
+		mMaxPull = ViewUtils.dpToPx(this, 160);
+
+		// The keypad column: pull-to-refresh only starts inside it.
+		View zeroButton = findViewById(R.id.zero_button);
+		mKeypad = zeroButton != null ? (View) zeroButton.getParent().getParent() : null;
+
+		this.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
+
+		NavigationView navigationView = (NavigationView) findViewById(R.id.nav_view);
+		navigationView.setNavigationItemSelectedListener(this);
+		applyNavigationTheme(navigationView);
+
+		//either get old calc or create a new one
+		mCalc = Calculator.getCalculator(this);
+
+		//main result display
+		mDisplay = (EditTextDisplay) findViewById(R.id.textDisplay);
+		mResultPreview = (DynamicTextView) findViewById(R.id.resultPreview);
+		mDisplay.setCalc(mCalc);
+		mDisplay.disableSoftInputFromAppearing();
+
+
+		//we don't want the text view to go to two lines ever. this fixes that
+		mResultPreview.setHorizontallyScrolling(true);
+
+		mResultPreview.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				numButtonPressed("=");
+			}
+		});
+
+		mResultPreview.setOnLongClickListener(new View.OnLongClickListener() {
+			@Override
+			public boolean onLongClick(View v) {
+				CharSequence copiedText = mResultPreview.getText();
+
+				ClipboardManager clipboard = (ClipboardManager) mAppContext.getSystemService(Context.CLIPBOARD_SERVICE);
+				clipboard.setPrimaryClip(ClipData.newPlainText(null, copiedText));
+
+				ViewUtils.toast("Copied: \"" + copiedText + "\"", mAppContext);
+				return true;
+			}
+		});
+
+		//keyboard hiding wasn't working on Samsung device, brute force instead
+		mDisplay.setOnClickListener(new View.OnClickListener() {
+			@Override
+			public void onClick(View v) {
+				//ViewUtils.toast("onClick",mAppContext);
+				InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+				imm.hideSoftInputFromWindow(mDisplay.getWindowToken(), 0);
+			}
+		});
+
+		//hold click will select all text
+		mDisplay.setOnLongClickListener(new View.OnLongClickListener() {
+			@Override
+			public boolean onLongClick(View v) {
+//				//keyboard hiding wasn't working on Samsung device, brute force instead
+//				ViewUtils.toast("on long click",mAppContext);
+//				InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+//				imm.hideSoftInputFromWindow(mDisplay.getWindowToken(), 0);
+				mDisplay.selectAll();
+				return false;
+			}
+		});
+
+		//clicking display will set solve=false, and will make the cursor visible
+		mDisplay.setOnTouchListener(new View.OnTouchListener() {
+			@Override
+			public boolean onTouch(View view, MotionEvent event) {
+				if (event.getAction() == MotionEvent.ACTION_DOWN){
+					//once the user clicks on part of the expression, don't want # to delete it
+					mCalc.setSolved(false);
+					mDisplay.setCursorVisible(true);
+					mDisplay.clearHighlighted();
+				}
+//				else if(event.getAction()==MotionEvent.ACTION_UP){
+//					ViewUtils.toast("Action Up",mAppContext);
+//					InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+//					imm.hideSoftInputFromWindow(mDisplay.getWindowToken(), 0);
+//					return true;
+//				}
+				return false;
+			}
+
+		});
+
+//		mDisplay.setOnCreateContextMenuListener(new View.OnCreateContextMenuListener() {
+//			@Override
+//			public void onCreateContextMenu(ContextMenu contextMenu, View view, ContextMenu.ContextMenuInfo contextMenuInfo) {
+//				Log.d("DBG", "in on create context menu");
+//			}
+//		});
+
+		//use fragment manager to make the result list
+		FragmentManager fm = getSupportFragmentManager();
+		mResultListFrag = (ResultListFragment) fm.findFragmentById(R.id.resultListFragmentContainer);
+
+		if (mResultListFrag == null){
+			mResultListFrag = new ResultListFragment();
+			fm.beginTransaction().add(R.id.resultListFragmentContainer, mResultListFrag).commit();
+		}
+
+
+		for (int id : BUTTON_IDS) {
+			final Button button = (Button) findViewById(id);
+
+			//used for coloring the equals button
+			if (id == R.id.equals_button) mEqualsButton = button;
+
+			if (id == R.id.percent_button){
+				((AnimatedHoldButton) button)
+						  .setPrimaryText(mCalc.mPreferences.getPercentButMain());
+				((AnimatedHoldButton) button)
+						  .setSecondaryText(mCalc.mPreferences.getPercentButSec());
+			}
+
+//
+//			button.setOnTouchListener(new View.OnTouchListener() {
+//				@Override
+//				public boolean onTouch(View view, MotionEvent motionEvent) {
+//					if (motionEvent.getActionMasked() == MotionEvent.ACTION_DOWN){
+//						mTimer = System.currentTimeMillis();
+//						Log.d("buttonTimer", "Time pressed = " +
+//								  String.valueOf(System.currentTimeMillis() - mTimer));
+//					}
+//					if (motionEvent.getActionMasked() == MotionEvent.ACTION_UP){
+//						Log.d("buttonTimer", "Time pressed = " +
+//								  String.valueOf(System.currentTimeMillis() - mTimer));
+//					}
+//					return false;
+//				}
+//			});
+
+			button.setOnClickListener(new View.OnClickListener() {
+				@Override
+				public void onClick(View view) {
+					int buttonId = view.getId();
+					String buttonValue = "";
+					if (buttonId == R.id.plus_button) {
+						buttonValue = "+";
+					} else if (buttonId == R.id.minus_button) {
+						buttonValue = "-";
+					} else if (buttonId == R.id.multiply_button) {
+						buttonValue = "*";
+					} else if (buttonId == R.id.divide_button) {
+						buttonValue = "/";
+					} else if (buttonId == R.id.percent_button) {
+						if (mCalc.mPreferences.getPercentButMain().equals("%"))
+							buttonValue = "%";
+						else
+							buttonValue = "E";
+					} else if (buttonId == R.id.decimal_button) {
+						buttonValue = ".";
+					} else if (buttonId == R.id.equals_button) {
+						buttonValue = "=";
+					} else if (buttonId == R.id.clear_button) {
+						buttonValue = "c";
+					} else if (buttonId == R.id.open_para_button) {
+						buttonValue = "(";
+					} else if (buttonId == R.id.close_para_button) {
+						buttonValue = ")";
+					} else if (buttonId == R.id.backspace_button) {
+						buttonValue = "b";
+					}
+					//this for loop checks for numerical values
+					for (int i = 0; i < 10; i++)
+						if (buttonId == BUTTON_IDS[i])
+							buttonValue = String.valueOf(i);
+					//pass button to calc, change convert key colors (maybe) and update screen
+					numButtonPressed(buttonValue);
+				}
+			});
+
+			button.setOnLongClickListener(new View.OnLongClickListener() {
+				@Override
+				public boolean onLongClick(View view) {
+					int buttonId = view.getId();
+					String buttonValue = "";
+					if (buttonId == R.id.multiply_button) {
+						buttonValue = "^";
+					} else if (buttonId == R.id.clear_button) {
+						resetDialog();
+					} else if (buttonId == R.id.equals_button) {
+						DrawerLayout drawer =
+									  (DrawerLayout) findViewById(R.id.drawer_layout);
+						drawer.openDrawer(GravityCompat.START);
+					} else if (buttonId == R.id.percent_button) {
+						if (mCalc.mPreferences.getPercentButSec().equals("EE"))
+							buttonValue = "E";
+						else
+							buttonValue = "%";
+					} else if (buttonId == R.id.nine_button) {
+						mCalc.refreshAllDynamicUnits(true);
+					} else if (buttonId == R.id.minus_button) {
+						buttonValue = "n";
+					} else if (buttonId == R.id.divide_button) {
+						buttonValue = "i";
+					} else if (buttonId == R.id.eight_button) {
+						setUnitViewVisibility(UnitVisibility.TOGGLE);
+					} else if (buttonId == R.id.open_para_button) {
+						buttonValue = "[";
+					} else if (buttonId == R.id.close_para_button) {
+						buttonValue = "]";
+					} else {
+						return false;
+					}
+					//pass button to calc, change convert key colors (maybe) and update screen
+					if (!buttonValue.equals(""))
+						numButtonPressed(buttonValue);
+					return true;
+				}
+			});
+
+			//extra long click for buttons with settings
+			if (button instanceof AnimatedHoldButton){
+				final AnimatedHoldButton ahb = (AnimatedHoldButton) button;
+				ahb.setOnExtraLongClickListener(new AnimatedHoldButton.OnExtraLongClickListener() {
+					@Override
+					public void onExtraLongClick(View view) {
+						int buttonId = view.getId();
+						if (buttonId == R.id.percent_button){
+							//TODO add code to pop up dialog to switch buttons
+							//TODO dialog reads "Set primary button function:"
+							//TODO options will be %, E, ^, 1/x, and +/-
+							//simple swap
+							String main = mCalc.mPreferences.getPercentButMain();
+							String sec = mCalc.mPreferences.getPercentButSec();
+							mCalc.mPreferences.setPercentButMain(sec);
+							mCalc.mPreferences.setPercentButSec(main);
+							ViewUtils.toastLong("Button changed to " + sec, mAppContext);
+							ahb.setPrimaryText(sec);
+							ahb.setSecondaryText(main);
+							ahb.invalidate();
+						}
+					}
+				});
+			}
+		}
+
+
+		ImageButton backspaceButton = (ImageButton) findViewById(R.id.backspace_button);
+		backspaceButton.setOnTouchListener(new View.OnTouchListener() {
+			private final int BACKSPACE_REPEAT = ViewUtils.getLongClickTimeout(mAppContext);
+			private Handler mColorHoldHandler;
+			private View mView;
+			private int mInc;
+			private static final int NUM_COLOR_CHANGES = 10;
+			private final int COLOR_CHANGE_PERIOD = BACKSPACE_REPEAT / NUM_COLOR_CHANGES;
+			//set up the runnable for when backspace is held down
+			Runnable mBackspaceColor = new Runnable() {
+				private int mStartColor = ContextCompat.getColor(mAppContext, R.color.op_button_pressed);
+				private int mEndColor = ContextCompat.getColor(mAppContext, R.color.backspace_button_held);
+
+				@Override
+				public void run() {
+					// after color change is finished, repeat the backspace key every 100ms
+					if (mInc == NUM_COLOR_CHANGES){
+						numButtonPressed("b");
+						mColorHoldHandler.postDelayed(this, 100);
+						return;
+					}
+					mColorHoldHandler.postDelayed(this, COLOR_CHANGE_PERIOD);
+
+					float deltaRed = (float) Color.red(mStartColor) + ((float) Color.red(mEndColor) - (float) Color.red(mStartColor)) * ((float) mInc * (float) mInc * (float) mInc) / ((float) NUM_COLOR_CHANGES * (float) NUM_COLOR_CHANGES * (float) NUM_COLOR_CHANGES);
+
+					int deltaGreen = Color.green(mStartColor) + ((Color.green(mEndColor) - Color.green(mStartColor)) * mInc) / NUM_COLOR_CHANGES;
+					int deltaBlue = Color.blue(mStartColor) + ((Color.blue(mEndColor) - Color.blue(mStartColor)) * mInc) / NUM_COLOR_CHANGES;
+
+					setBackgroundRounded(mView, Color.argb(255, (int) deltaRed, deltaGreen, deltaBlue));
+					mInc++;
+				}
+			};
+
+			@Override
+			public boolean onTouch(View view, MotionEvent event) {
+				switch (event.getAction()) {
+					case MotionEvent.ACTION_DOWN:
+						numButtonPressed("b");
+
+						mView = view;
+						mInc = 0;
+
+						if (mColorHoldHandler != null) return true;
+						mColorHoldHandler = new Handler();
+						mColorHoldHandler.postDelayed(mBackspaceColor, COLOR_CHANGE_PERIOD);
+
+						break;
+					case MotionEvent.ACTION_UP:
+						if (mColorHoldHandler == null) return true;
+						setBackgroundRounded(view, ContextCompat.getColor(mAppContext, R.color.op_button_normal));
+
+						mColorHoldHandler.removeCallbacks(mBackspaceColor);
+						mColorHoldHandler = null;
+						break;
+				}
+				return false;
+			}
+		});
+
+		showWhatsNewDialog();
+
+		// A theme choice reloaded the activity: bring the theme dialog back so
+		// it looks like it never closed, with the new theme already applied.
+		if (sReopenThemeDialog) {
+			sReopenThemeDialog = false;
+			findViewById(android.R.id.content).post(this::showThemeDialog);
+		}
+	}
+
+	private void setupUnitTypePager() {
+		//if we have no Unit Types selected from settings, don't show Units view
+		if (mCalc.getUnitTypeSize() == 0){
+			setUnitViewVisibility(UnitVisibility.HIDDEN);
+			return;
+		} else {
+			setUnitViewVisibility(UnitVisibility.VISIBLE);
+		}
+
+		//use fragment manager to make the result list
+		FragmentManager fm = getSupportFragmentManager();
+
+		mUnitTypeViewPager = (ViewPager) findViewById(R.id.unit_pager);
+		mUnitTypeViewPager.setAdapter(new FragmentStatePagerAdapter(fm) {
+			@Override
+			public int getCount() {
+				return mCalc.getUnitTypeSize();
+			}
+
+			@Override
+			public Fragment getItem(int pos) {
+				return ConvKeysFragment.newInstance(pos);
+			}
+
+			@Override
+			public CharSequence getPageTitle(int pos) {
+				return mCalc.getUnitTypeName(pos % mCalc.getUnitTypeSize());
+			}
+		});
+
+		TabPageIndicator mUnitTypeTabIndicator = (TabPageIndicator) findViewById(R.id.unit_type_titles);
+		mUnitTypeTabIndicator.setViewPager(mUnitTypeViewPager);
+		mUnitTypeTabIndicator.setVisibility(View.VISIBLE);
+
+		//need to tell calc when a new UnitType page is selected
+		mUnitTypeTabIndicator.setOnPageChangeListener(new ViewPager.OnPageChangeListener() {
+			//as the page is being scrolled to
+			@Override
+			public void onPageSelected(int pos) {
+				// clear unit selection from current Unit Type before switching
+				mCalc.getCurrUnitType().clearUnitSelection();
+
+				//update the calc with current UnitType selection
+				mCalc.setCurrentUnitTypePos(pos);
+
+				//if we just switched to a dynamic unit, attempt an update
+				if (mCalc.getCurrUnitType().containsDynamicUnits())
+					mCalc.refreshAllDynamicUnits(false);
+
+				//clear selected unit from adjacent convert key fragment so you
+				//a bit of it
+				int currUnitTypePos = mUnitTypeViewPager.getCurrentItem();
+				clearUnitSelection(currUnitTypePos - 1);
+				clearUnitSelection(currUnitTypePos);
+				clearUnitSelection(currUnitTypePos + 1);
+				mCalc.getCurrUnitType().clearUnitSelection();
+
+				//if this change in UnitType was result of unit-ed result selection,
+				// select that unit
+				if (unitPosToSelectAfterScroll != -1){
+					ConvKeysFragment frag = getConvKeyFrag(mUnitTypeViewPager.getCurrentItem());
+					if (frag != null)
+						frag.selectUnitAtUnitArrayPos(unitPosToSelectAfterScroll);
+					unitPosToSelectAfterScroll = -1;
+				}
+
+				//clear out the unit in expression if it's now cleared
+				updateScreen(true);
+
+				//move the cursor to the right end (helps usability a bit)
+				mDisplay.setSelectionToEnd();
+			}
+
+			@Override
+			public void onPageScrolled(int pos, float posOffset, int posOffsetPixels) {
+			}
+
+			@Override
+			public void onPageScrollStateChanged(int state) {
+			}
+		});
+
+		//set page back to the previously selected page
+		mUnitTypeViewPager.setCurrentItem(mCalc.getUnitTypePos());
+		mUnitTypeTabIndicator.notifyDataSetChanged();
+	}
+
+	/**
+	 * Called when any non convert key is pressed
+	 *
+	 * @param keyPressed ASCII representation of the key pressed ("1", "=" "*", etc)
+	 */
+	public void numButtonPressed(String keyPressed) {
+		//pass button value to CalcActivity to pass to calc
+		Calculator.CalculatorResultFlags flags = mCalc.parseKeyPressed(keyPressed);
+
+		if (flags.createDiffUnitDialog){
+			new AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+					  .setMessage(getText(R.string.click_another_unit))
+					  .setPositiveButton(android.R.string.ok, null) //null cancels dialog
+					  .show();
+		}
+
+		//update the result list and do it with the normal scroll (not fast)
+		updateScreen(flags.performedSolve);
+	}
+
+	/**
+	 * Helper function to setup the dialog used to reset the calculator.
+	 */
+	private void resetDialog() {
+		new AlertDialog.Builder(mAppContext, R.style.AppTheme_Dialog)
+				  .setTitle(getText(R.string.reset_title))
+				  .setTitle(getText(R.string.reset_title))
+				  .setItems(new CharSequence[]
+										{getText(R.string.reset_clear_history), getText(R.string.reset_factory)},
+							 new DialogInterface.OnClickListener() {
+								 public void onClick(DialogInterface dialog, int which) {
+									 // The 'which' argument contains the index position
+									 // of the selected item
+									 switch (which) {
+										 case 0:
+											 clearHistory();
+											 break;
+										 case 1:
+											 new AlertDialog.Builder(mAppContext, R.style.AppTheme_Dialog)
+														.setMessage(getText(R.string.reset_factory_msg))
+														.setPositiveButton(android.R.string.yes, new DialogInterface.OnClickListener() {
+															public void onClick(DialogInterface dialog, int which) {
+																resetCalculator();
+															}})
+														.setNegativeButton(android.R.string.cancel, new DialogInterface.OnClickListener() {
+															public void onClick(DialogInterface dialog, int which) {}})
+														.show();
+											 break;
+									 }
+								 }
+							 })
+				  .setNegativeButton(android.R.string.cancel, null) // null cancels dialog
+				  .create().show();
+	}
+
+	/**
+	 * Clears the history,  updates the screen, and toasts the user
+	 */
+	public void clearHistory() {
+		mCalc.clearResultList();
+
+		updateScreen(true);
+
+		ViewUtils.toastCentered("History cleared", mAppContext);
+	}
+
+	/**
+	 * Perform a full reset of the calculator.  Clears expression, history,
+	 * preferences, and resets the calculator to original state.
+	 */
+	public void resetCalculator() {
+		mCalc.resetCalc();
+
+		SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(this);
+		SharedPreferences.Editor editor = preferences.edit();
+		editor.clear();
+		editor.apply();
+
+		setupUnitTypePager();
+
+		updateScreen(true);
+
+		ViewUtils.toastCentered("Calculator reset", mAppContext);
+	}
+
+	/**
+	 * Helper function to create a show what's new dialog when user first opens
+	 * this version of the app
+	 */
+	private void showWhatsNewDialog() {
+		SharedPreferences sharedPref = getSharedPreferences(PRIVATE_PREF, Context.MODE_PRIVATE);
+		int currentVersionNumber = 0;
+		String currentVersionName = "";
+
+		int savedVersionNumber = sharedPref.getInt(VERSION_KEY, 0);
+
+		try {
+			PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+			currentVersionNumber = pi.versionCode;
+			currentVersionName = pi.versionName;
+		} catch (Exception e) {}
+
+		if (currentVersionNumber > savedVersionNumber) {
+			AlertDialog.Builder builder = new AlertDialog.Builder(this, R.style.AppTheme_Dialog);
+
+			TextView whatsNewTitle = ViewUtils.createDialogHeader(this,
+					getString(R.string.whats_new_title));
+			builder.setCustomTitle(whatsNewTitle);
+
+			SpannableStringBuilder whatsNewMsg = new SpannableStringBuilder();
+			whatsNewMsg.append(currentVersionName)
+					  .append(" (build ").append(String.valueOf(currentVersionNumber)).append(")");
+			whatsNewMsg.setSpan(new StyleSpan(Typeface.BOLD), 0, whatsNewMsg.length(),
+					  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			whatsNewMsg.setSpan(new ForegroundColorSpan(0xFF444444), 0, whatsNewMsg.length(),
+					  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			whatsNewMsg.append("\n\n").append(getString(R.string.version_description));
+			builder.setMessage(whatsNewMsg)
+					  .setPositiveButton("OK", new DialogInterface.OnClickListener() {
+						  @Override
+						  public void onClick(DialogInterface dialog, int which) {
+							  dialog.dismiss();
+						  }
+					  });
+
+			AlertDialog whatsNewDialog = builder.create();
+			whatsNewDialog.show();
+			ViewUtils.applyDialogSideMargin(whatsNewDialog, this, 36);
+
+			SharedPreferences.Editor editor = sharedPref.edit();
+
+			editor.putInt(VERSION_KEY, currentVersionNumber);
+			editor.apply();
+		}
+	}
+
+
+	/**
+	 * Selects the a unit (used by result list)
+	 *
+	 * @see ResultListFragment.UnitSelectListener
+	 */
+	public void selectUnitAtUnitArrayPos(int unitPos, String unitTypeKey) {
+		int visibleUnitTypeIndex = mCalc.getUnitTypeIndex(unitTypeKey);
+
+		// if Unit Type is not displayed, update prefs to set it as displayed
+		if (visibleUnitTypeIndex == -1){
+			//load in Unit Type arrangement prefs
+			SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(this);
+			Set<String> storedSet = sharedPref.getStringSet(
+					  PrefKeys.UNIT_TYPE_PREF_KEY, null);
+
+			assert storedSet != null; // not sure why we'd have a null pref
+			HashSet<String> selections = new HashSet<>(storedSet);
+			selections.add(unitTypeKey);
+			sharedPref.edit().putStringSet(
+					  PrefKeys.UNIT_TYPE_PREF_KEY, selections).apply();
+
+			// update the selections in the calculator
+			mCalc.setSelectedUnitTypes(selections);
+			visibleUnitTypeIndex = mCalc.getUnitTypeIndex(unitTypeKey);
+
+			// update our unit pager to reflect updated prefs
+			setupUnitTypePager();
+		}
+		//if not on right page, scroll there first
+		if (visibleUnitTypeIndex != mUnitTypeViewPager.getCurrentItem()){
+			unitPosToSelectAfterScroll = unitPos;
+			mUnitTypeViewPager.setCurrentItem(visibleUnitTypeIndex);
+		} else {
+			ConvKeysFragment frag = getConvKeyFrag(mUnitTypeViewPager.getCurrentItem());
+			if (frag != null) frag.selectUnitAtUnitArrayPos(unitPos);
+		}
+	}
+
+	private void setUnitViewVisibility(UnitVisibility uv) {
+		final LinearLayout mUnitContain = (LinearLayout) findViewById(R.id.unit_container);
+
+		if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT){
+			if (uv == UnitVisibility.HIDDEN || mCalc.getUnitTypeSize() == 0 ||
+					  (uv == UnitVisibility.TOGGLE && mUnitContain.getVisibility() == LinearLayout.VISIBLE))
+				mUnitContain.setVisibility(LinearLayout.GONE);
+			else {
+				mUnitContain.setVisibility(LinearLayout.VISIBLE);
+				//update the screen to move result list up
+				updateScreen(true, true);
+			}
+		}
+	}
+
+	/**
+	 * Grabs newest data from Calculator, updates the main display, and gives an
+	 * option to scroll down the result list
+	 *
+	 * @param updateResult  pass true to update result list
+	 * @param instantScroll pass true to scroll instantly, otherwise use animation
+	 */
+	private void updateScreen(boolean updateResult, boolean instantScroll) {
+		mDisplay.updateTextFromCalc(); //Update EditText view
+
+		//will preview become visible during this screen update?
+		boolean makePreviewVisible = !mCalc.isSolved()
+				  && !mCalc.isPreviewEmpty() && !mCalc.isUnitSelected();
+
+		//if preview just appeared, move the history list up so the last item
+		//doesn't get hidden by the preview
+		if (mResultPreview.getVisibility() != View.VISIBLE && makePreviewVisible){
+			updateResult = true;
+			instantScroll = true;
+		}
+
+		mResultPreview.setVisibility(makePreviewVisible ? View.VISIBLE : View.GONE);
+
+		updatePreviewText(ContextCompat.getColor(mAppContext, R.color.preview_si_suffix_text_color));
+
+		//if we hit equals, update result list
+		if (updateResult)
+			mResultListFrag.refresh(instantScroll);
+	}
+
+	/**
+	 * Grabs newest data from Calculator, updates the main display
+	 *
+	 * @param updateResult whether or not to update result
+	 */
+	public void updateScreen(boolean updateResult) {
+		//no instant scroll for previous expression
+		updateScreen(updateResult, false);
+
+		//see if colored convert button should be not colored (if backspace or
+		//clear were pressed, or if expression solved)
+		if (!mCalc.isUnitSelected() && mUnitTypeViewPager != null)
+			clearUnitSelection(mUnitTypeViewPager.getCurrentItem());
+	}
+
+	private void updatePreviewText(int suffixColor) {
+		mResultPreview.setText(mCalc.getPreviewText(suffixColor));
+	}
+
+	/**
+	 * Changes equals button color according the the input boolean value.
+	 * Equals button is colored normally when button is not selected. When
+	 * a unit is selected, equals button looks like a regular op button
+	 */
+	public void setEqualButtonColor(boolean unHighlighted) {
+		mEqualsButton.setSelected(unHighlighted);
+	}
+
+	/**
+	 * Clear the unit selection for unit type fragment at position pos
+	 *
+	 * @param unitTypeFragPos the position of the desired unit type fragment
+	 *                        from which to clear selected units
+	 */
+	private void clearUnitSelection(int unitTypeFragPos) {
+		ConvKeysFragment currFragAtPos = getConvKeyFrag(unitTypeFragPos);
+		if (currFragAtPos != null)
+			currFragAtPos.clearButtonSelection();
+	}
+
+	/**
+	 * Helper function to return the convert key fragment at position pos
+	 *
+	 * @param pos the position of the desired convert key fragment
+	 * @return will return the fragment or null if it doesn't exist at that position
+	 */
+	private ConvKeysFragment getConvKeyFrag(int pos) {
+		FragmentStatePagerAdapter tempAdapter =
+				  (FragmentStatePagerAdapter) mUnitTypeViewPager.getAdapter();
+		//make sure we aren't trying to access an invalid page fragment
+		if (pos < tempAdapter.getCount() && pos >= 0){
+			return (ConvKeysFragment) tempAdapter.
+					  instantiateItem(mUnitTypeViewPager, pos);
+		} else return null;
+	}
+
+	/**
+	 * Called when an item in the navigation menu drawer is selected
+	 *
+	 * @param item that is selected
+	 */
+	@Override
+	public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+		// Handle navigation view item clicks here.
+		final int id = item.getItemId();
+
+		// Close the drawer first, then open the dialog or screen.  Showing a
+		// dialog while the drawer is still open can leave it dismissed on some
+		// devices, and starting an activity mid-animation is racy too.
+		final DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
+		drawer.closeDrawer(GravityCompat.START);
+
+		drawer.post(new Runnable() {
+			@Override
+			public void run() {
+				if (id == R.id.nav_unit_selector){
+					UnitSelectorDialogBuilder selector = new UnitSelectorDialogBuilder(mAppContext);
+					selector.setOnCategoryChanged(() -> {
+						Set<String> visible = selector.getVisibleCategories();
+						mCalc.setSelectedUnitTypes(visible);
+						setupUnitTypePager();
+					});
+					selector.setOnUnitSelected((typeKey, unitPos) ->
+							selectUnitAtUnitArrayPos(unitPos, typeKey));
+					selector.buildDialog();
+				} else if (id == R.id.nav_theme){
+					showThemeDialog();
+				} else if (id == R.id.nav_currency_sources){
+					new RateSourceDialogBuilder(mAppContext).show();
+				} else if (id == R.id.nav_about){
+					PackageInfo pInfo;
+					String version = "unknown";
+					try {
+						pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+						version = pInfo.versionName;
+					} catch (PackageManager.NameNotFoundException e) {
+						e.printStackTrace();
+					}
+
+					TextView aboutTitle = ViewUtils.createDialogHeader(mAppContext,
+							getString(R.string.about_title));
+
+					AlertDialog.Builder aboutBuilder = new AlertDialog.Builder(mAppContext, R.style.AppTheme_Dialog);
+					aboutBuilder.setCustomTitle(aboutTitle);
+					SpannableStringBuilder aboutMsg = new SpannableStringBuilder();
+					aboutMsg.append(version);
+					aboutMsg.setSpan(new StyleSpan(Typeface.BOLD), 0, aboutMsg.length(),
+							  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					aboutMsg.setSpan(new ForegroundColorSpan(0xFF444444), 0, aboutMsg.length(),
+							  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					aboutMsg.append("\n\n").append(getString(R.string.version_description))
+							  .append("\n\n---\n");
+					String forked = getString(R.string.forked_from);
+					int forkStart = aboutMsg.length();
+					aboutMsg.append(forked);
+					aboutMsg.setSpan(new StyleSpan(Typeface.BOLD), forkStart, aboutMsg.length(),
+							  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					// 3sp bigger than before, matching the link below.
+					aboutMsg.setSpan(new android.text.style.AbsoluteSizeSpan(15, true),
+							  forkStart, aboutMsg.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					// Put the link on its own line so it is never clipped, in a
+					// dark grey that is readable on the amber background.
+					String repoUrl = "https://github.com/stylistk/EquateExtend";
+					int urlStart = aboutMsg.length() + 1;
+					aboutMsg.append("\n").append(repoUrl);
+					aboutMsg.setSpan(new android.text.style.URLSpan(repoUrl),
+							urlStart, aboutMsg.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					aboutMsg.setSpan(new ForegroundColorSpan(0xFF404040),
+							urlStart, aboutMsg.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					aboutMsg.setSpan(new android.text.style.AbsoluteSizeSpan(15, true),
+							urlStart, aboutMsg.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+					aboutBuilder.setMessage(aboutMsg)
+							  .setPositiveButton(android.R.string.yes, null);
+
+					AlertDialog aboutDialog = aboutBuilder.create();
+					aboutDialog.show();
+					ViewUtils.applyDialogSideMargin(aboutDialog, mAppContext, 36);
+					TextView aboutMessage = aboutDialog.findViewById(android.R.id.message);
+					if (aboutMessage != null) {
+						aboutMessage.setMovementMethod(
+								android.text.method.LinkMovementMethod.getInstance());
+						aboutMessage.setLinkTextColor(0xFF404040);
+					}
+				}
+			}
+		});
+		return true;
+	}
+
+	/**
+	 * Theme chooser: the same amber dialog style as the unit overflow list,
+	 * with three black radio buttons (System / Light / Dark).
+	 */
+	private void showThemeDialog() {
+		final Context ctx = mAppContext;
+
+		LinearLayout container = new LinearLayout(ctx);
+		container.setOrientation(LinearLayout.VERTICAL);
+		int side = ViewUtils.dpToPx(ctx, 24);
+		container.setPadding(side, 0, side, ViewUtils.dpToPx(ctx, 8));
+
+		RadioGroup group = new RadioGroup(ctx);
+		group.setOrientation(RadioGroup.VERTICAL);
+		String current = ThemeHelper.getTheme(ctx);
+		String[][] options = {
+				  {ThemeHelper.SYSTEM, ctx.getString(R.string.theme_system)},
+				  {ThemeHelper.LIGHT, ctx.getString(R.string.theme_light)},
+				  {ThemeHelper.DARK, ctx.getString(R.string.theme_dark)}
+		};
+		int rowPad = ViewUtils.dpToPx(ctx, 6);
+		int optionId = 0x1000;
+		for (String[] option : options) {
+			final String value = option[0];
+			RadioButton radio = new RadioButton(ctx);
+			// RadioGroup only keeps one button checked when each has a unique id.
+			radio.setId(optionId++);
+			radio.setText(option[1]);
+			radio.setTextColor(Color.BLACK);
+			radio.setTextSize(18);
+			radio.setPadding(0, rowPad, 0, rowPad);
+			// Fill the row so the text beside the button is tappable too.
+			radio.setLayoutParams(new RadioGroup.LayoutParams(
+					  RadioGroup.LayoutParams.MATCH_PARENT,
+					  RadioGroup.LayoutParams.WRAP_CONTENT));
+			radio.setChecked(value.equals(current));
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				radio.setButtonTintList(ColorStateList.valueOf(Color.BLACK));
+			}
+			radio.setOnClickListener(v -> {
+				ThemeHelper.setTheme(ctx, value);
+				// Apply at once.  AppCompat reloads the activity for the new
+				// resources; the dialog is reopened afterwards so the user
+				// keeps it open to preview another choice.
+				sReopenThemeDialog = true;
+				if (!ThemeHelper.applyNightMode(ctx)) {
+					// Already in that mode: nothing reloads, keep this dialog.
+					sReopenThemeDialog = false;
+				}
+			});
+			group.addView(radio);
+		}
+		container.addView(group);
+
+		AlertDialog.Builder builder = new AlertDialog.Builder(ctx, R.style.AppTheme_Dialog);
+		builder.setCustomTitle(ViewUtils.createDialogHeader(ctx,
+				  ctx.getString(R.string.choose_theme_title)));
+		builder.setView(container);
+		builder.setNegativeButton(android.R.string.cancel, null);
+		AlertDialog dialog = builder.create();
+		dialog.show();
+		ViewUtils.applyDialogSideMargin(dialog, ctx, 36);
+	}
+
+	@Override
+	public void onBackPressed() {
+		DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
+		if (drawer.isDrawerOpen(GravityCompat.START)){
+			drawer.closeDrawer(GravityCompat.START);
+		} else {
+			super.onBackPressed();
+		}
+	}
+
+	@Override
+	public void onPause() {
+		super.onPause();
+		try {
+			Calculator.getCalculator(this).saveState();
+		} catch (Exception e) {
+			e.printStackTrace();
+		}
+	}
+
+	@Override
+	public void onResume() {
+		super.onResume();
+		// Lets toasts raised from background rate updates find this activity.
+		ViewUtils.setCurrentActivity(this);
+
+		//maybe fixes that random crash?
+		if (mCalc == null)
+			return;
+
+		//load in Unit Type arrangement prefs
+		SharedPreferences sharedPref = PreferenceManager.getDefaultSharedPreferences(this);
+		Set<String> selections = sharedPref.getStringSet(
+				  PrefKeys.UNIT_TYPE_PREF_KEY, null);
+
+		// determine if user changed the configuration of the Unit Types
+		mCalc.setSelectedUnitTypes(selections);
+
+		setupUnitTypePager();
+
+		// if the Unit Type configuration changed, update tab indicator accordingly
+//		if (selectionChanged)
+
+		if (mCalc.getCurrUnitType().containsDynamicUnits())
+			mCalc.refreshAllDynamicUnits(false);
+
+		//only set display to Equate if no expression is there yet
+		if (mCalc.toString().equals("") && mCalc.getResultList().size() == 0){
+			mDisplay.setTypeface(Typeface.DEFAULT_BOLD);
+			mDisplay.setText(R.string.app_name);
+			mDisplay.setCursorVisible(false);
+		} else {
+			//	updateScreen(true, true);
+			mDisplay.setSelectionToEnd();
+			//pull ListFrag's focus, to be sure EditText's cursor blinks when app starts
+		}
+
+	}
+
+
+	public enum UnitVisibility {VISIBLE, HIDDEN, TOGGLE}
+
+	private void setBackgroundRounded(View view, int color) {
+		GradientDrawable gd = new GradientDrawable();
+		gd.setShape(GradientDrawable.RECTANGLE);
+		gd.setCornerRadius(getResources().getDimensionPixelSize(R.dimen.button_radius));
+		gd.setColor(color);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN)
+			view.setBackground(gd);
+		else
+			view.setBackgroundDrawable(gd);
+	}
+
+	/**
+	 * Track a downward drag over the keypad to force a currency refresh.
+	 * The events are never consumed here, so button clicks and long presses
+	 * (equals opens the sidebar) keep working exactly as before.
+	 */
+	@Override
+	public boolean dispatchTouchEvent(MotionEvent ev) {
+		switch (ev.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN:
+				if (isInKeypad(ev.getRawX(), ev.getRawY())) {
+					mDragStartY = ev.getRawY();
+					mDragStartX = ev.getRawX();
+				} else {
+					mDragStartY = -1f;
+				}
+				mIsDragging = false;
+				break;
+			case MotionEvent.ACTION_MOVE:
+				if (mDragStartY >= 0) {
+					float dy = ev.getRawY() - mDragStartY;
+					float dx = Math.abs(ev.getRawX() - mDragStartX);
+					if (dy > mTouchSlop && dy > dx) {
+						mIsDragging = true;
+						updateRefreshIcon(dy);
+					}
+				}
+				break;
+			case MotionEvent.ACTION_UP:
+			case MotionEvent.ACTION_CANCEL:
+				if (mIsDragging) {
+					float dy = ev.getRawY() - mDragStartY;
+					hideRefreshIcon();
+					if (ev.getActionMasked() == MotionEvent.ACTION_UP && dy > mRefreshThreshold) {
+						mCalc.refreshAllDynamicUnits(true);
+					}
+					mIsDragging = false;
+				}
+				mDragStartY = -1f;
+				mDragStartX = -1f;
+				break;
+		}
+		return super.dispatchTouchEvent(ev);
+	}
+
+	/** True when the point is inside the number/operator keypad column. */
+	private boolean isInKeypad(float rawX, float rawY) {
+		if (mKeypad == null) return true;
+		int[] loc = new int[2];
+		mKeypad.getLocationOnScreen(loc);
+		return rawX >= loc[0] && rawX <= loc[0] + mKeypad.getWidth()
+				&& rawY >= loc[1] && rawY <= loc[1] + mKeypad.getHeight();
+	}
+
+	/** Slide the refresh icon down from the top edge in step with the drag. */
+	private void updateRefreshIcon(float dy) {
+		float pull = Math.min(dy, mMaxPull);
+		float progress = Math.min(1f, dy / mRefreshThreshold);
+		mRefreshIcon.animate().cancel();
+		mRefreshIcon.setVisibility(View.VISIBLE);
+		// The icon is GONE while idle, so measure it now to get its height.
+		mRefreshIcon.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+				View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+		mRefreshIconHeight = mRefreshIcon.getMeasuredHeight();
+		mRefreshIcon.setAlpha(1f);
+		// Starts fully above the top edge (translationY = -height) and flies
+		// in as the pull grows.
+		mRefreshIcon.setTranslationY(pull - mRefreshIconHeight);
+		mRefreshIcon.setRotation(progress * 360f);
+	}
+
+	private void hideRefreshIcon() {
+		mRefreshIcon.animate().cancel();
+		mRefreshIcon.animate().translationY(-mRefreshIconHeight).alpha(0f)
+				.setDuration(200).withEndAction(() -> {
+					mRefreshIcon.setVisibility(View.GONE);
+					mRefreshIcon.setAlpha(1f);
+				}).start();
+	}
+}
+
+
+
+
+

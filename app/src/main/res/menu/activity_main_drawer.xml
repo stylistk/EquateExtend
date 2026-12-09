@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+   <group android:id="@+id/grp1" android:checkableBehavior="none" >
+      <item
+         android:id="@+id/nav_unit_selector"
+         android:icon="@drawable/ic_search_white"
+         android:title="@string/unit_selector"/>
+      <item
+         android:id="@+id/nav_currency_sources"
+         android:icon="@drawable/ic_currency_white"
+         android:title="@string/rate_source_priority_title"/>
+   </group>
+
+   <group android:id="@+id/grp2" android:checkableBehavior="none" >
+
+      <item
+         android:id="@+id/nav_theme"
+         android:icon="@drawable/ic_moon_white"
+         android:title="@string/theme_title"/>
+      <item
+         android:id="@+id/nav_about"
+         android:icon="@drawable/ic_help_white"
+         android:title="@string/about"/>
+   </group>
+
+   <!--<item android:title="Other Stuff">-->
+   <!--<group android:checkableBehavior="single">-->
+   <!--<item-->
+   <!--android:id="@+id/nav_camera"-->
+   <!--android:title="Import"/>-->
+   <!--<item-->
+   <!--android:id="@+id/nav_gallery"-->
+   <!--android:title="Gallery"/>-->
+   <!--<item-->
+   <!--android:id="@+id/nav_slideshow"-->
+   <!--android:title="Slideshow"/>-->
+   <!--<item-->
+   <!--android:id="@+id/nav_manage"-->
+   <!--android:title="Tools"/>-->
+   <!--</group>-->
+   <!--</item>-->
+</menu>

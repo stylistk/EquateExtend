@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="@color/app_background"
+              android:orientation="vertical">
+
+   <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1"
+      android:padding="1dp">
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button1"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button2"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button3"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button4"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button5"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+   </LinearLayout>
+
+   <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1"
+      android:padding="1dp">
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button6"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button7"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button8"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button9"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+
+      <LinearLayout
+         android:layout_width="0dp"
+         android:layout_height="match_parent"
+         android:layout_weight="1"
+         android:gravity="center">
+         <com.stylistk.equateextend.view.ConvertButton
+            android:id="@+id/convert_button10"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            style="@style/CalcButton.Convert"/>
+      </LinearLayout>
+   </LinearLayout>
+
+</LinearLayout>

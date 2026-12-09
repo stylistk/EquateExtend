@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+          android:id="@+id/unit_list_item_text"
+          android:layout_width="match_parent"
+          android:layout_height="wrap_content"
+          android:minHeight="0dp"
+          android:paddingLeft="32dp"
+          android:paddingRight="24dp"
+          android:paddingTop="3dp"
+          android:paddingBottom="3dp"
+          android:textColor="#000000"
+          android:textSize="18sp"/>
