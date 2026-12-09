@@ -13,7 +13,7 @@ The app displays no third-party advertisements.
 The app uses no tracking mechanisms or analytics tools. It does not monitor how you use it.
 
 4. Currency Rates
-When you use currency conversion, the app requests exchange rates from public currency providers over the internet. Like any web request, that request is visible to the provider and includes your IP address. The app sends no personal information with it. You can choose which providers are used in the Currency Sources list.
+When you use currency conversion, the app requests exchange rates from public currency providers over the internet. Like any web request, that request is visible to the provider and includes your IP address. The app sends no personal information with it. You can choose which providers are used in the Currency Sources list, or disable them all if you like.
 
 5. Local Data
 Calculation history, settings, and saved preferences stay on your device. The app does not upload them.
