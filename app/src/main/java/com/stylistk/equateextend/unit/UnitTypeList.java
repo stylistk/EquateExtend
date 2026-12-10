@@ -11,6 +11,8 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -20,6 +22,7 @@ import java.util.Set;
 public class UnitTypeList {
 	private static final String JSON_UNIT_TYPE_MAP = "unit_type_map";
 	private static final String JSON_UNIT_TYPE_ORDER = "unit_type_order";
+	private static final String JSON_UNIT_TYPE_FULL_ORDER = "unit_type_full_order";
 	private static final String JSON_UNIT_TYPE = "unit_type";
 	private static final int DEFAULT_POS = 3;
 	private final ArrayList<String> XML_KEYS;
@@ -27,7 +30,11 @@ public class UnitTypeList {
 
 	//actually stores all of the Unit Type Objects
 	private HashMap<String, UnitType> mUnitTypes;
+	// Visible types in user order (what the main screen cycles through).
 	private ArrayList<String> mOrderedUnitKeys;
+	// Every type, visible or not, in user order. Keeps a hidden type's
+	// position when it is re-enabled instead of resetting it to the default.
+	private ArrayList<String> mFullOrder;
 
 	//stores the current location in mUnitTypeArray
 	private String mCurrentKey;
@@ -76,6 +83,23 @@ public class UnitTypeList {
 			}
 			mOrderedUnitKeys = temp;
 
+			// Restore the full order, including hidden types.  Older saves
+			// only stored the visible order, so fall back to that followed by
+			// whatever is missing.
+			ArrayList<String> full = new ArrayList<>();
+			if (json.has(JSON_UNIT_TYPE_FULL_ORDER)) {
+				JSONArray jFull = json.getJSONArray(JSON_UNIT_TYPE_FULL_ORDER);
+				for (int k = 0; k < jFull.length(); k++) {
+					String key = jFull.getString(k);
+					if (XML_KEYS.contains(key) && !full.contains(key)) full.add(key);
+				}
+			}
+			for (String key : mOrderedUnitKeys)
+				if (!full.contains(key)) full.add(key);
+			for (String key : XML_KEYS)
+				if (!full.contains(key)) full.add(key);
+			mFullOrder = full;
+
 			//grab the current key
 			mCurrentKey = json.getString(JSON_UNIT_TYPE);
 		}
@@ -120,6 +144,15 @@ public class UnitTypeList {
 			e.printStackTrace();
 		}
 
+		JSONArray jFullOrderArray = new JSONArray();
+		for (String s : mFullOrder)
+			jFullOrderArray.put(s);
+		try {
+			jsonReturnObj.put(JSON_UNIT_TYPE_FULL_ORDER, jFullOrderArray);
+		} catch (JSONException e) {
+			e.printStackTrace();
+		}
+
 		return jsonReturnObj;
 	}
 
@@ -139,6 +172,7 @@ public class UnitTypeList {
 
 		mOrderedUnitKeys.clear();
 		mOrderedUnitKeys = new ArrayList<>(XML_KEYS);
+		mFullOrder = new ArrayList<>(XML_KEYS);
 	}
 
 	/**
@@ -194,9 +228,9 @@ public class UnitTypeList {
 		return mOrderedUnitKeys.size();
 	}
 
-	/** Every unit type key, in the default order, whether visible or not. */
+	/** Every unit type key, in the user's order, whether visible or not. */
 	public ArrayList<String> getAllKeys() {
-		return new ArrayList<>(XML_KEYS);
+		return new ArrayList<>(mFullOrder);
 	}
 
 	public int getIndex(String key) {
@@ -242,8 +276,31 @@ public class UnitTypeList {
 		// Always start from the full list: disabling a unit type must not
 		// remove it from the catalog, otherwise it disappears from the unit
 		// selector and can never be enabled again.
-		mOrderedUnitKeys = new ArrayList<>(XML_KEYS);
-		if (ordered != null) mOrderedUnitKeys.retainAll(ordered);
+		mOrderedUnitKeys = new ArrayList<>();
+		for (String key : mFullOrder)
+			if (ordered == null || ordered.contains(key)) mOrderedUnitKeys.add(key);
+	}
+
+	/**
+	 * Reorder every unit type, visible or hidden, without changing which
+	 * ones are visible.  Unknown keys are ignored and any missing type is
+	 * appended, so a partial or stale list cannot drop a category.
+	 */
+	public void setFullOrder(List<String> order) {
+		ArrayList<String> clean = new ArrayList<>();
+		if (order != null) {
+			for (String key : order) {
+				if (XML_KEYS.contains(key) && !clean.contains(key)) clean.add(key);
+			}
+		}
+		for (String key : XML_KEYS)
+			if (!clean.contains(key)) clean.add(key);
+		mFullOrder = clean;
+
+		Set<String> visible = new HashSet<>(mOrderedUnitKeys);
+		mOrderedUnitKeys = new ArrayList<>();
+		for (String key : mFullOrder)
+			if (visible.contains(key)) mOrderedUnitKeys.add(key);
 	}
 }
 

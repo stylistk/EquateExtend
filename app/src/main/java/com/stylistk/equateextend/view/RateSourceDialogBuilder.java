@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.preference.PreferenceManager;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -255,6 +256,8 @@ public class RateSourceDialogBuilder {
         // Health indicator: green check = working, red alert = failed.
         TextView healthIcon = new TextView(mContext);
         healthIcon.setTextSize(15);
+        // The glyph's extra font padding is what stretched the row.
+        healthIcon.setIncludeFontPadding(false);
         healthIcon.setPadding(4, 0, 4, 0);
         LinearLayout.LayoutParams healthParams =
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -266,12 +269,13 @@ public class RateSourceDialogBuilder {
         dragHandle.setText("\u283F"); // braille pattern: drag handle
         dragHandle.setTextSize(20);
         dragHandle.setTextColor(0xFF444444);
-        dragHandle.setPadding(8, 0, 0, 0);
+        // Leading edge, matching the unit selector dialog.
+        dragHandle.setPadding(0, 0, 8, 0);
 
+        row.addView(dragHandle);
         row.addView(cb);
         row.addView(tvName);
         row.addView(healthIcon);
-        row.addView(dragHandle);
 
         dragHandle.setOnTouchListener(new View.OnTouchListener() {
             private int dragIndex;
@@ -296,6 +300,7 @@ public class RateSourceDialogBuilder {
                         dragIndex = workingOrder.indexOf(key);
                         downY = event.getRawY();
                         captureBaseY();
+                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                         v.setBackgroundColor(0x55FFFFFF);
                         row.setScaleX(1.06f);
                         row.setScaleY(1.06f);
@@ -448,7 +453,7 @@ public class RateSourceDialogBuilder {
         if (mSourceFailed.contains(key)) {
             icon.setText("\u26A0"); // warning sign (solid triangle)
             icon.setTextColor(0xFFCC0000);
-            icon.setTextSize(24);
+            icon.setTextSize(18);
             icon.setVisibility(View.VISIBLE);
             return;
         }
@@ -456,12 +461,12 @@ public class RateSourceDialogBuilder {
         if (healthy != null && healthy) {
             icon.setText("\u2713"); // check mark
             icon.setTextColor(0xFF00AA00);
-            icon.setTextSize(24);
+            icon.setTextSize(18);
             icon.setVisibility(View.VISIBLE);
         } else if (healthy != null && !healthy) {
             icon.setText("\u26A0");
             icon.setTextColor(0xFFCC0000);
-            icon.setTextSize(24);
+            icon.setTextSize(18);
             icon.setVisibility(View.VISIBLE);
         } else {
             icon.setVisibility(View.GONE);

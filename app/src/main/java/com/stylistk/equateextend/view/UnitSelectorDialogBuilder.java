@@ -11,6 +11,8 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
@@ -66,6 +68,12 @@ public class UnitSelectorDialogBuilder {
 	private final Map<String, CheckBox> mCategoryCheckboxes = new LinkedHashMap<>();
 	private final Map<String, LinearLayout> mCategoryRows = new LinkedHashMap<>();
 	private final Map<String, List<UnitRow>> mUnitRows = new LinkedHashMap<>();
+	// Category order as edited by dragging.  Applied to the calculator on OK.
+	private final List<String> mCategoryOrder = new ArrayList<>();
+	// Header rows in on-screen order, used to find the drop target.
+	private final List<LinearLayout> mCategoryRowList = new ArrayList<>();
+	// Expansion survives a rebuild after a drag reorder.
+	private final Map<String, Boolean> mSavedExpanded = new LinkedHashMap<>();
 
 	private static class UnitRow {
 		final View view;
@@ -80,6 +88,7 @@ public class UnitSelectorDialogBuilder {
 		mContext = context;
 		mCalc = Calculator.getCalculator(context.getApplicationContext());
 		mUnitTypeList = mCalc.getUnitTypeList();
+		mCategoryOrder.addAll(mUnitTypeList.getAllKeys());
 
 		// The real source of truth is the same preference the settings
 		// "Displayed unit types" dialog uses, so both stay in sync.
@@ -169,6 +178,9 @@ public class UnitSelectorDialogBuilder {
 		builder.setView(outer);
 
 		builder.setPositiveButton(android.R.string.ok, (dialog, which) -> {
+			// Apply the dragged order before the selection so setOrdered()
+			// rebuilds the visible list in the new order.
+			mUnitTypeList.setFullOrder(mCategoryOrder);
 			saveSelection();
 			// Only now apply the selection to the main screen; toggles made
 			// while the dialog was open stay pending until OK.
@@ -199,6 +211,8 @@ public class UnitSelectorDialogBuilder {
 	}
 
 	private void buildContent() {
+		// Remember expansion so a rebuild after a drag reorder keeps it.
+		if (!mCategoryExpanded.isEmpty()) mSavedExpanded.putAll(mCategoryExpanded);
 		mRoot.removeAllViews();
 		mCategoryHeaders.clear();
 		mCategoryChevrons.clear();
@@ -206,25 +220,35 @@ public class UnitSelectorDialogBuilder {
 		mCategoryContainers.clear();
 		mCategoryCheckboxes.clear();
 		mCategoryRows.clear();
+		mCategoryRowList.clear();
 		mUnitRows.clear();
 
-		List<String> allKeys = mUnitTypeList.getAllKeys();
-		for (int t = 0; t < allKeys.size(); t++) {
-			String typeKey = allKeys.get(t);
+		for (String typeKey : new ArrayList<>(mCategoryOrder)) {
 			UnitType unitType = mUnitTypeList.get(typeKey);
 			String typeName = unitType.getUnitTypeName();
+			final String fKey = typeKey;
 
 			LinearLayout categoryRow = new LinearLayout(mContext);
 			categoryRow.setOrientation(LinearLayout.HORIZONTAL);
 			categoryRow.setGravity(Gravity.CENTER_VERTICAL);
 			categoryRow.setPadding(0, dp(10), 0, dp(4));
 
+			// Drag handle at the leading edge.  Only the grip drags; a tap
+			// anywhere else still expands or collapses the category, so the
+			// list keeps scrolling normally.
+			TextView grip = new TextView(mContext);
+			grip.setText("\u283F");
+			grip.setTextSize(20);
+			grip.setTextColor(0xFF444444);
+			grip.setPadding(dp(2), 0, dp(10), 0);
+			grip.setContentDescription("Reorder " + typeName);
+			categoryRow.addView(grip);
+
 			CheckBox catCheckbox = new CheckBox(mContext);
 			catCheckbox.setButtonTintList(ColorStateList.valueOf(Color.BLACK));
 			boolean disabled = mDisabledCategories.contains(typeKey);
 			catCheckbox.setChecked(!disabled);
 			catCheckbox.setPadding(0, 0, dp(8), 0);
-			final String fKey = typeKey;
 			catCheckbox.setOnCheckedChangeListener((buttonView, isChecked) -> {
 				if (mSyncing) return;
 				if (isChecked) mDisabledCategories.remove(fKey);
@@ -254,10 +278,14 @@ public class UnitSelectorDialogBuilder {
 
 			categoryRow.setOnClickListener(v -> toggleCategory(fKey));
 			mCategoryRows.put(typeKey, categoryRow);
-			mCategoryExpanded.put(typeKey, true);
 			mCategoryHeaders.put(typeKey, header);
 			mCategoryChevrons.put(typeKey, chevron);
 			mRoot.addView(categoryRow);
+			mCategoryRowList.add(categoryRow);
+
+			boolean expanded = Boolean.TRUE.equals(mSavedExpanded.get(typeKey));
+			mCategoryExpanded.put(typeKey, expanded);
+			chevron.setRotation(expanded ? 0f : 180f);
 
 			// Collapsible, read-only list of this category's units.  Rows are
 			// built lazily when the category is expanded so the dialog opens fast.
@@ -266,12 +294,85 @@ public class UnitSelectorDialogBuilder {
 			// Left indent is set in populateCategory() so the unit names line
 			// up exactly with this category's header text.
 			unitContainer.setPadding(0, 0, 0, dp(4));
-			unitContainer.setVisibility(View.GONE);
+			unitContainer.setVisibility(expanded ? View.VISIBLE : View.GONE);
 			mCategoryContainers.put(typeKey, unitContainer);
-			mCategoryExpanded.put(typeKey, false);
-			chevron.setRotation(180f);
 			mRoot.addView(unitContainer);
+			// Populate after layout so the unit rows can line up with the
+			// header's real left edge, exactly like an expansion by tap.
+			if (expanded) unitContainer.post(() -> populateCategory(typeKey, unitContainer));
+
+			attachGripDrag(grip, categoryRow, typeKey);
 		}
+	}
+
+	/** Let the braille grip drag its category header to a new position. */
+	private void attachGripDrag(final TextView grip, final LinearLayout row,
+								final String typeKey) {
+		grip.setOnTouchListener(new View.OnTouchListener() {
+			private int dragIndex;
+			private float downY;
+			private ArrayList<Float> baseY;
+
+			private void captureBaseY() {
+				baseY = new ArrayList<>(mCategoryRowList.size());
+				for (LinearLayout r : mCategoryRowList) {
+					int[] loc = new int[2];
+					r.getLocationOnScreen(loc);
+					baseY.add((float) loc[1] + r.getHeight() / 2f);
+				}
+			}
+
+			@Override
+			public boolean onTouch(View v, MotionEvent event) {
+				switch (event.getActionMasked()) {
+					case MotionEvent.ACTION_DOWN:
+						dragIndex = mCategoryOrder.indexOf(typeKey);
+						downY = event.getRawY();
+						captureBaseY();
+						v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+						row.setAlpha(0.6f);
+						row.setTranslationY(0f);
+						if (row.getParent() != null)
+							row.getParent().requestDisallowInterceptTouchEvent(true);
+						return true;
+					case MotionEvent.ACTION_MOVE:
+						if (dragIndex < 0) return true;
+						row.setTranslationY(event.getRawY() - downY);
+						return true;
+					case MotionEvent.ACTION_UP:
+					case MotionEvent.ACTION_CANCEL:
+						if (row.getParent() != null)
+							row.getParent().requestDisallowInterceptTouchEvent(false);
+						row.setAlpha(1f);
+						row.setTranslationY(0f);
+						if (dragIndex >= 0 && event.getActionMasked() == MotionEvent.ACTION_UP) {
+							int target = indexOfRowAtY(baseY, event.getRawY());
+							if (target < 0) target = 0;
+							if (target >= mCategoryOrder.size()) target = mCategoryOrder.size() - 1;
+							if (target != dragIndex) {
+								String key = mCategoryOrder.remove(dragIndex);
+								mCategoryOrder.add(target, key);
+								buildContent();
+							}
+						}
+						return true;
+				}
+				return false;
+			}
+		});
+	}
+
+	private static int indexOfRowAtY(ArrayList<Float> baseY, float rawY) {
+		int best = -1;
+		float bestDist = Float.MAX_VALUE;
+		for (int i = 0; i < baseY.size(); i++) {
+			float dist = Math.abs(rawY - baseY.get(i));
+			if (dist < bestDist) {
+				bestDist = dist;
+				best = i;
+			}
+		}
+		return best;
 	}
 
 	/** Build the read-only unit rows for one category the first time it opens. */

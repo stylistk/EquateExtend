@@ -225,9 +225,9 @@ public class ResultListFragment extends ListFragment {
 			textView.setOnLongClickListener(new View.OnLongClickListener() {
 				@Override
 				public boolean onLongClick(View view) {
-					Toast toast = Toast.makeText(view.getContext(), "Result Deleted", Toast.LENGTH_SHORT);
-					toast.setGravity(Gravity.CENTER, 0, 0);
-					toast.show();
+					// Draw the toast in-app (amber overlay) instead of a system
+					// toast, matching every other message in the app.
+					ViewUtils.toast("Result Deleted", view.getContext());
 
 					//get the listView position of this answer/query
 					int position = getListView().getPositionForView((View) view.getParent());
