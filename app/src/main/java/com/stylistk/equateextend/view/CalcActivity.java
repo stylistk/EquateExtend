@@ -297,7 +297,7 @@ public class CalcActivity extends AppCompatActivity
 		label.setText(toolTitle(key));
 		label.setTextSize(17);
 		label.setTextColor(light ? Color.BLACK : Color.WHITE);
-		label.setPadding(ViewUtils.dpToPx(this, 16), 0, 0, 0);
+		label.setPadding(ViewUtils.dpToPx(this, 8), 0, 0, 0);
 		row.addView(label);
 
 		row.setOnClickListener(v -> {

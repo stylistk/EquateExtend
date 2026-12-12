@@ -121,7 +121,76 @@ public class ViewUtils {
 		DisplayMetrics dm = c.getResources().getDisplayMetrics();
 		int margin = (int) (marginDp * dm.density + 0.5f);
 		int width = dm.widthPixels - 2 * margin;
+		// Keep the dialog readable in landscape: cap its width instead of
+		// stretching it across the whole screen.
+		width = Math.min(width, (int) (MAX_DIALOG_WIDTH_DP * dm.density));
 		w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+	}
+
+	/** Widest a dialog may get, so landscape does not stretch it edge to edge. */
+	public static final int MAX_DIALOG_WIDTH_DP = 420;
+
+	/**
+	 * Keep a dialog inside the screen and make its contents scroll when they
+	 * do not fit.  The custom content is wrapped in a ScrollView (unless it
+	 * already scrolls), and the window height is capped at the screen.  Call
+	 * after showing; safe to call more than once.
+	 */
+	public static void fitDialogToScreen(final Dialog dialog) {
+		if (dialog == null) return;
+		final Window w = dialog.getWindow();
+		if (w == null) return;
+		final Context c = dialog.getContext();
+		final DisplayMetrics dm = c.getResources().getDisplayMetrics();
+
+		android.view.WindowManager.LayoutParams lp = w.getAttributes();
+		int maxW = Math.min((int) (MAX_DIALOG_WIDTH_DP * dm.density),
+				  dm.widthPixels - dpToPx(c, 48));
+		if (lp.width <= 0 || lp.width > maxW) {
+			lp.width = maxW;
+			w.setAttributes(lp);
+		}
+
+		View custom = dialog.findViewById(android.R.id.custom);
+		if (custom instanceof ViewGroup) {
+			ViewGroup panel = (ViewGroup) custom;
+			if (panel.getChildCount() == 1) {
+				View child = panel.getChildAt(0);
+				if (!isScrollable(child)) {
+					ScrollView scroll = new ScrollView(c);
+					scroll.setFillViewport(false);
+					panel.removeView(child);
+					scroll.addView(child, new FrameLayout.LayoutParams(
+							  ViewGroup.LayoutParams.MATCH_PARENT,
+							  ViewGroup.LayoutParams.WRAP_CONTENT));
+					panel.addView(scroll, new FrameLayout.LayoutParams(
+							  ViewGroup.LayoutParams.MATCH_PARENT,
+							  ViewGroup.LayoutParams.WRAP_CONTENT));
+				}
+			}
+		}
+
+		final View decor = w.getDecorView();
+		decor.post(() -> {
+			int maxH = (int) (dm.heightPixels * 0.92f);
+			int width = w.getAttributes().width > 0
+					  ? w.getAttributes().width : dm.widthPixels;
+			decor.measure(
+					  View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+					  View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST));
+			if (decor.getMeasuredHeight() > maxH) {
+				android.view.WindowManager.LayoutParams attrs = w.getAttributes();
+				attrs.height = maxH;
+				w.setAttributes(attrs);
+			}
+		});
+	}
+
+	private static boolean isScrollable(View v) {
+		return v instanceof ScrollView
+				  || v instanceof android.widget.AdapterView
+				  || v instanceof androidx.recyclerview.widget.RecyclerView
+				  || v instanceof androidx.core.widget.NestedScrollView;
 	}
 
 	/**
@@ -440,6 +509,11 @@ public class ViewUtils {
 			if (inner == null) return;
 			int maxH = (int) (scroll.getResources().getDisplayMetrics()
 					.heightPixels * maxFraction);
+			// Leave room for the title, the button bar and the window margins,
+			// otherwise the dialog is taller than the screen in landscape and
+			// its last rows are cut off.
+			maxH = Math.min(maxH, scroll.getResources().getDisplayMetrics().heightPixels
+					  - dpToPx(scroll.getContext(), 240));
 			int contentH = inner.getHeight()
 					+ scroll.getPaddingTop() + scroll.getPaddingBottom();
 			int height = Math.min(contentH, maxH);

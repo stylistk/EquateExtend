@@ -141,7 +141,7 @@ public final class StyleHelper {
 		boolean light = ThemeHelper.isLight(c);
 		int normalBg = light ? Color.WHITE : Color.BLACK;
 		// Light themes flash a bright amber, dark themes the deeper one.
-		int pressedBg = light ? 0xFFFFDF55 : 0xFFB99900;
+		int pressedBg = light ? 0xFFFFCF55 : 0xFFB99900;
 		equals.setBackground(chamferStates(c, normalBg, pressedBg));
 		equals.setTextColor(new ColorStateList(
 				  new int[][]{ new int[]{android.R.attr.state_pressed}, new int[]{} },
@@ -250,7 +250,7 @@ public final class StyleHelper {
 		if (dialog == null) return;
 		Window w = dialog.getWindow();
 		if (w == null) return;
-		w.setElevation(dp(dialog.getContext(), 10));
+		ViewUtils.fitDialogToScreen(dialog);
 		if (!isEdge(dialog.getContext())) return;
 		w.setBackgroundDrawable(chamfer(dialog.getContext(), AMBER, 32));
 		applyTree(w.getDecorView());

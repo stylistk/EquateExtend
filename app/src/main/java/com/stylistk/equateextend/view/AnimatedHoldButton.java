@@ -171,7 +171,7 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 				// light themes, the deeper amber in the dark ones.
 				if (getId() == R.id.equals_button) {
 					int equalsColor = ThemeHelper.isLight(getContext())
-							  ? 0xFFFFDF55 : 0xFFB99900;
+							  ? 0xFFFFCF55 : 0xFFB99900;
 					mGradStartCol = equalsColor;
 					mGradEndCol = equalsColor;
 					mAccentColor = equalsColor;
