@@ -138,7 +138,7 @@ public final class StyleHelper {
 		Context c = equals.getContext();
 		boolean light = ThemeHelper.isLight(c);
 		int normalBg = light ? Color.WHITE : Color.BLACK;
-		int pressedBg = 0xFFFFDF55;
+		int pressedBg = 0xFFB99900;
 		equals.setBackground(chamferStates(c, normalBg, pressedBg));
 		equals.setTextColor(new ColorStateList(
 				  new int[][]{ new int[]{android.R.attr.state_pressed}, new int[]{} },
@@ -166,6 +166,7 @@ public final class StyleHelper {
 	private static void walk(View v) {
 		if (v instanceof CheckBox) {
 			((CheckBox) v).setButtonDrawable(R.drawable.checkbox_button_edge);
+			((CheckBox) v).setButtonTintList(null);
 		} else if (v instanceof RadioButton) {
 			((RadioButton) v).setButtonDrawable(R.drawable.radio_button_edge);
 			((RadioButton) v).setButtonTintList(null);
@@ -200,7 +201,8 @@ public final class StyleHelper {
 		}
 		if (d instanceof GradientDrawable && Build.VERSION.SDK_INT >= 24) {
 			GradientDrawable g = (GradientDrawable) d;
-			if (!hasCorners(g)) return d;
+			// Ovals (the unit keys) become chamfered squares too.
+			if (!hasCorners(g) && g.getShape() != GradientDrawable.OVAL) return d;
 			int color = solidColor(g);
 			if (color == 0) return d;
 			return chamfer(c, color);
@@ -229,12 +231,17 @@ public final class StyleHelper {
 	// Dialogs and popups
 	// ------------------------------------------------------------------
 
-	/** Chamfer the dialog window itself (36dp) and its contents. */
+	/** Chamfer the dialog window itself (32dp) and its contents. */
 	public static void applyDialog(Dialog dialog) {
 		if (dialog == null || !isEdge(dialog.getContext())) return;
 		Window w = dialog.getWindow();
 		if (w == null) return;
-		w.setBackgroundDrawable(chamfer(dialog.getContext(), AMBER, 36));
+		ChamferDrawable bg = chamfer(dialog.getContext(), AMBER, 32);
+		// The dialog theme turns the window shadow off, so draw one inside the
+		// window bounds.  setShadowLayer needs a software layer.
+		bg.setShadow(dp(dialog.getContext(), 8), 0x66000000);
+		w.getDecorView().setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+		w.setBackgroundDrawable(bg);
 		applyTree(w.getDecorView());
 	}
 

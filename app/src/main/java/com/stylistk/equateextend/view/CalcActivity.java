@@ -1302,26 +1302,38 @@ public class CalcActivity extends AppCompatActivity
 	}
 
 	/**
-	 * Theme chooser: the same amber dialog style as the unit overflow list,
-	 * with three black radio buttons (System / Light / Dark).
+	 * Theming chooser: the same amber dialog style as the unit overflow list,
+	 * with radio buttons for the color theme (System / Light / Dark) and the
+	 * visual style (Material / Edge).  Choices stay pending until OK; Cancel
+	 * leaves everything as it was.
 	 */
 	private void showThemeDialog() {
 		final Context ctx = mAppContext;
+		final String[] pendingTheme = {ThemeHelper.getTheme(ctx)};
+		final String[] pendingStyle = {StyleHelper.getStyle(ctx)};
 
 		LinearLayout container = new LinearLayout(ctx);
 		container.setOrientation(LinearLayout.VERTICAL);
 		int side = ViewUtils.dpToPx(ctx, 24);
 		container.setPadding(side, 0, side, ViewUtils.dpToPx(ctx, 8));
+		int rowPad = ViewUtils.dpToPx(ctx, 6);
+		int labelGap = ViewUtils.dpToPx(ctx, 8);
+
+		TextView themeHeader = new TextView(ctx);
+		themeHeader.setText(R.string.choose_theme_title);
+		themeHeader.setTextColor(Color.BLACK);
+		themeHeader.setTypeface(null, Typeface.BOLD);
+		themeHeader.setTextSize(18);
+		themeHeader.setPadding(0, ViewUtils.dpToPx(ctx, 14), 0, rowPad);
+		container.addView(themeHeader);
 
 		RadioGroup group = new RadioGroup(ctx);
 		group.setOrientation(RadioGroup.VERTICAL);
-		String current = ThemeHelper.getTheme(ctx);
 		String[][] options = {
 				  {ThemeHelper.SYSTEM, ctx.getString(R.string.theme_system)},
 				  {ThemeHelper.LIGHT, ctx.getString(R.string.theme_light)},
 				  {ThemeHelper.DARK, ctx.getString(R.string.theme_dark)}
 		};
-		int rowPad = ViewUtils.dpToPx(ctx, 6);
 		int optionId = 0x1000;
 		for (String[] option : options) {
 			final String value = option[0];
@@ -1332,32 +1344,21 @@ public class CalcActivity extends AppCompatActivity
 			radio.setTextColor(Color.BLACK);
 			radio.setTextSize(18);
 			radio.setPadding(0, rowPad, 0, rowPad);
+			// A little air between the radio dot and its label.
+			radio.setCompoundDrawablePadding(labelGap);
 			// Fill the row so the text beside the button is tappable too.
 			radio.setLayoutParams(new RadioGroup.LayoutParams(
 					  RadioGroup.LayoutParams.MATCH_PARENT,
 					  RadioGroup.LayoutParams.WRAP_CONTENT));
-			radio.setChecked(value.equals(current));
+			radio.setChecked(value.equals(pendingTheme[0]));
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 				radio.setButtonTintList(ColorStateList.valueOf(Color.BLACK));
 			}
-			radio.setOnClickListener(v -> {
-				ThemeHelper.setTheme(ctx, value);
-				// Apply at once.  AppCompat reloads the activity for the new
-				// resources; the dialog is reopened afterwards so the user
-				// keeps it open to preview another choice.
-				sReopenThemeDialog = true;
-				if (!ThemeHelper.applyNightMode(ctx)) {
-					// Already in that mode: nothing reloads, keep this dialog.
-					sReopenThemeDialog = false;
-				}
-			});
+			radio.setOnClickListener(v -> pendingTheme[0] = value);
 			group.addView(radio);
 		}
 		container.addView(group);
 
-		// Visual style: Material (rounded) or Edge (chamfered).  Picking one
-		// recreates the activity so the whole UI redraws, then this dialog is
-		// reopened with the new style already applied.
 		TextView styleHeader = new TextView(ctx);
 		styleHeader.setText(R.string.choose_style_title);
 		styleHeader.setTextColor(Color.BLACK);
@@ -1368,7 +1369,6 @@ public class CalcActivity extends AppCompatActivity
 
 		RadioGroup styleGroup = new RadioGroup(ctx);
 		styleGroup.setOrientation(RadioGroup.VERTICAL);
-		String currentStyle = StyleHelper.getStyle(ctx);
 		String[][] styles = {
 				  {StyleHelper.MATERIAL, ctx.getString(R.string.style_material)},
 				  {StyleHelper.EDGE, ctx.getString(R.string.style_edge)}
@@ -1382,27 +1382,35 @@ public class CalcActivity extends AppCompatActivity
 			radio.setTextColor(Color.BLACK);
 			radio.setTextSize(18);
 			radio.setPadding(0, rowPad, 0, rowPad);
+			radio.setCompoundDrawablePadding(labelGap);
 			radio.setLayoutParams(new RadioGroup.LayoutParams(
 					  RadioGroup.LayoutParams.MATCH_PARENT,
 					  RadioGroup.LayoutParams.WRAP_CONTENT));
-			radio.setChecked(value.equals(currentStyle));
+			radio.setChecked(value.equals(pendingStyle[0]));
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 				radio.setButtonTintList(ColorStateList.valueOf(Color.BLACK));
 			}
-			radio.setOnClickListener(v -> {
-				if (value.equals(StyleHelper.getStyle(ctx))) return;
-				StyleHelper.setStyle(ctx, value);
-				sReopenThemeDialog = true;
-				((android.app.Activity) ctx).recreate();
-			});
+			radio.setOnClickListener(v -> pendingStyle[0] = value);
 			styleGroup.addView(radio);
 		}
 		container.addView(styleGroup);
 
 		AlertDialog.Builder builder = new AlertDialog.Builder(ctx, R.style.AppTheme_Dialog);
 		builder.setCustomTitle(ViewUtils.createDialogHeader(ctx,
-				  ctx.getString(R.string.choose_theme_title)));
+				  ctx.getString(R.string.theming_title)));
 		builder.setView(container);
+		builder.setPositiveButton(android.R.string.ok, (dialog, which) -> {
+			boolean themeChanged = !pendingTheme[0].equals(ThemeHelper.getTheme(ctx));
+			boolean styleChanged = !pendingStyle[0].equals(StyleHelper.getStyle(ctx));
+			if (!themeChanged && !styleChanged) return;
+			ThemeHelper.setTheme(ctx, pendingTheme[0]);
+			StyleHelper.setStyle(ctx, pendingStyle[0]);
+			sReopenThemeDialog = false;
+			// The night-mode switch recreates the activity itself; otherwise
+			// recreate once for the style change.
+			if (!ThemeHelper.applyNightMode(ctx))
+				((android.app.Activity) ctx).recreate();
+		});
 		builder.setNegativeButton(android.R.string.cancel, null);
 		AlertDialog dialog = builder.create();
 		dialog.show();

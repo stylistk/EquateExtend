@@ -173,7 +173,7 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 					// solutions instead of a grey fill.
 					int edgeColor;
 					if (getId() == R.id.equals_button)
-						edgeColor = 0xFFFFDF55;
+						edgeColor = 0xFFB99900;
 					else
 						edgeColor = 0xFFFFBB00;
 					mGradStartCol = edgeColor;

@@ -13,7 +13,7 @@ import android.graphics.drawable.Drawable;
  *
  * The Edge visual style replaces every rounded pill and circle with this
  * shape.  A fixed chamfer can be given in pixels (dialogs and the drawer
- * header use 36dp); otherwise the cut scales with the drawable's smaller
+ * header use 32dp); otherwise the cut scales with the drawable's smaller
  * side and is capped, so a keypad key gets a small cut and a dialog a large
  * one from the same code.
  */
@@ -27,6 +27,11 @@ public class ChamferDrawable extends Drawable {
 	private int mMaxChamfer;
 	private float mFraction = 0.28f;
 	private int mAlpha = 255;
+	/** Soft edge drawn around the shape, in pixels (0 = no shadow). */
+	private int mShadowPx = 0;
+	private int mShadowColor = 0x66000000;
+	private final Paint mShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+	private final Path mShadowPath = new Path();
 
 	public ChamferDrawable(int color) {
 		mColor = color;
@@ -44,6 +49,21 @@ public class ChamferDrawable extends Drawable {
 	public void setColor(int color) {
 		mColor = color;
 		mPaint.setColor(color);
+		mShadowPaint.setColor(color);
+		invalidateSelf();
+	}
+
+	/**
+	 * Draw a soft shadow around the shape, inside its bounds.  The shadow needs
+	 * a software layer on the view, so the caller turns that on.
+	 */
+	public void setShadow(int shadowPx, int color) {
+		mShadowPx = shadowPx;
+		mShadowColor = color;
+		mShadowPaint.setColor(mColor);
+		mShadowPaint.setShadowLayer(shadowPx, 0, shadowPx / 2f, color);
+		mPath.reset();
+		if (!getBounds().isEmpty()) rebuildPath(getBounds());
 		invalidateSelf();
 	}
 
@@ -56,7 +76,12 @@ public class ChamferDrawable extends Drawable {
 		rebuildPath(bounds);
 	}
 
-	private void rebuildPath(Rect b) {
+	private void rebuildPath(Rect bounds) {
+		// Leave room for the shadow inside the drawable bounds.
+		Rect b = mShadowPx > 0
+				  ? new Rect(bounds.left + mShadowPx, bounds.top + mShadowPx,
+							 bounds.right - mShadowPx, bounds.bottom - mShadowPx)
+				  : bounds;
 		float chamfer = mFixedChamfer >= 0
 				  ? mFixedChamfer
 				  : Math.min(mMaxChamfer > 0 ? mMaxChamfer : Integer.MAX_VALUE,
@@ -78,7 +103,7 @@ public class ChamferDrawable extends Drawable {
 		if (mPath.isEmpty()) rebuildPath(b);
 		int save = canvas.save();
 		canvas.clipRect(b);
-		canvas.drawPath(mPath, mPaint);
+		canvas.drawPath(mPath, mShadowPx > 0 ? mShadowPaint : mPaint);
 		canvas.restoreToCount(save);
 	}
 

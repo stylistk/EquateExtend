@@ -87,7 +87,8 @@
    <string name="ellipsis">&#8230;</string>
    <string name="settings">Settings</string>
    <string name="theme_title">Theme</string>
-   <string name="choose_theme_title">Choose Theme:</string>
+   <string name="theming_title">Theming</string>
+   <string name="choose_theme_title">Choose theme:</string>
    <string name="theme_dark">Dark</string>
    <string name="theme_light">Light</string>
    <string name="theme_system">System</string>
@@ -101,7 +102,7 @@
    <string name="unit_selector_select_all">Select all</string>
    <string name="find_unit_hint">Find unit:</string>
    <string name="whats_new">Equate Extend</string>
-   <string name="version_description">2.2.0-rc1\n• Added currency converting proportional bill splitting tool\n• Added multi-dimension price comparison tool\n• Added math functions\n• Added trigonometry functions\n• Added home currency setting\n\n2.1.0\n• Currency rate fetching fixed\n• Currency provider selection added\n• Merged unit search &amp; display dialog\n• Full aesthetic overhaul\n• Theme selection added</string>
+   <string name="version_description">2.2.0\n• Added currency converting proportional bill splitting tool\n• Added multi-dimension price comparison tool\n• Added math functions\n• Added trigonometry functions\n• Added home currency setting\n• Added additional visual style\n\n2.1.0\n• Currency rate fetching fixed\n• Currency provider selection added\n• Merged unit search &amp; display dialog\n• Full aesthetic overhaul\n• Theme selection added</string>
    <string name="version_build"><b>%1$s</b> (build <b>%2$d</b>)</string>
 
 

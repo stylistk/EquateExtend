@@ -138,7 +138,7 @@ public class ResultListFragment extends ListFragment {
 			String answer = result.getAnswerText();
 			String unit = result.containsUnits() ? result.getAnswerUnitText() : "";
 			SpannableStringBuilder text = new SpannableStringBuilder(answer);
-			int solutionColor = 0xFFFFDF55;
+			int solutionColor = 0xFFB99900;
 			text.setSpan(new ForegroundColorSpan(solutionColor), 0, text.length(),
 					  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			if (!unit.isEmpty()) {

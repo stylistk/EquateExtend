@@ -3,3 +3,4 @@
 - Added math functions
 - Added trigonometry functions
 - Added home currency setting
+- Added additional visual style
