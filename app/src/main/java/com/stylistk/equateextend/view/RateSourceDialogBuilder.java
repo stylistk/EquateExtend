@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.stylistk.equateextend.Calculator;
+import com.stylistk.equateextend.CurrencyHelper;
 import com.stylistk.equateextend.R;
 import com.stylistk.equateextend.unit.updater.UnitUpdater;
 
@@ -51,9 +52,15 @@ public class RateSourceDialogBuilder {
     // Refresh icon spin while a health check runs.
     private ImageView mRefreshButton;
     private ObjectAnimator mRefreshSpin;
+    // Called after the home currency changes, so the sidebar can update.
+    private Runnable mOnHomeCurrencyChanged;
 
     public RateSourceDialogBuilder(Context context) {
         mContext = context;
+    }
+
+    public void setOnHomeCurrencyChanged(Runnable callback) {
+        mOnHomeCurrencyChanged = callback;
     }
 
     /** Show the dialog. */
@@ -107,10 +114,10 @@ public class RateSourceDialogBuilder {
         refreshBtn.setColorFilter(Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN);
         refreshBtn.setContentDescription(mContext.getString(R.string.rate_source_refresh));
         refreshBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        // 22dp is 40% smaller than the previous 36dp footprint. 18dp of
-        // right padding keeps the same space the old, wider icon occupied.
+        // The glyph is nudged further from the edge so its margin matches
+        // the left-hand text margin.
         int refreshSize = ViewUtils.dpToPx(mContext, 22);
-        int refreshRightPad = ViewUtils.dpToPx(mContext, 18);
+        int refreshRightPad = ViewUtils.dpToPx(mContext, 22);
         refreshBtn.setLayoutParams(new LinearLayout.LayoutParams(
                 refreshSize + refreshRightPad, refreshSize));
         refreshBtn.setPadding(0, 0, refreshRightPad, 0);
@@ -126,7 +133,9 @@ public class RateSourceDialogBuilder {
 
         LinearLayout container = new LinearLayout(mContext);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(16, 16, 16, 16);
+        // Rows pad 24px themselves; add the rest so their text starts at the
+        // header's 24dp inset.
+        container.setPadding(ViewUtils.dpToPx(mContext, 24) - 24, 16, 0, 16);
 
         // Hint text below the title.
         TextView hint = new TextView(mContext);
@@ -134,6 +143,16 @@ public class RateSourceDialogBuilder {
         hint.setTextSize(14);
         hint.setTextColor(0xFF444444);
         hint.setPadding(24, 0, 0, 8);
+
+        container.addView(buildHomeCurrencyRow());
+
+        TextView rateLabel = new TextView(mContext);
+        rateLabel.setText("Rate sources:");
+        rateLabel.setTextSize(18);
+        rateLabel.setTypeface(null, android.graphics.Typeface.BOLD);
+        rateLabel.setTextColor(Color.BLACK);
+        rateLabel.setPadding(24, 8, 0, 4);
+        container.addView(rateLabel);
         container.addView(hint);
 
         mFiatSection = new LinearLayout(mContext);
@@ -169,6 +188,52 @@ public class RateSourceDialogBuilder {
     }
 
     /**
+     * Home currency row: the default currency for every tool, shown as a
+     * plain text button with a chevron like the tool dialogs' dropdowns.
+     */
+    private View buildHomeCurrencyRow() {
+        LinearLayout row = new LinearLayout(mContext);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(24, 0, 24, 12);
+
+        TextView label = new TextView(mContext);
+        label.setText("Home Currency:");
+        label.setTextSize(16);
+        label.setTextColor(Color.BLACK);
+        row.addView(label, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        TextView chip = new TextView(mContext);
+        chip.setText(CurrencyHelper.labelFor(CurrencyHelper.getHomeCode(mContext)) + " \u25BE");
+        chip.setTextSize(16);
+        chip.setTextColor(Color.BLACK);
+        chip.setTypeface(null, android.graphics.Typeface.BOLD);
+        chip.setGravity(android.view.Gravity.CENTER);
+        chip.setPadding(4, 8, ViewUtils.dpToPx(mContext, 14), 8);
+        chip.setBackground(null);
+        chip.setOnClickListener(v -> {
+            final List<String> codes = CurrencyHelper.getCurrencyCodes(mContext);
+            if (codes.isEmpty()) return;
+            String current = CurrencyHelper.getHomeCode(mContext);
+            String[] items = new String[codes.size()];
+            int selected = 0;
+            for (int i = 0; i < codes.size(); i++) {
+                items[i] = CurrencyHelper.labelFor(codes.get(i));
+                if (codes.get(i).equals(current)) selected = i;
+            }
+            ViewUtils.showDropdown(chip, items, selected, index -> {
+                String code = codes.get(index);
+                CurrencyHelper.setHomeCode(mContext, code);
+                chip.setText(CurrencyHelper.labelFor(code) + " \u25BE");
+                if (mOnHomeCurrencyChanged != null) mOnHomeCurrencyChanged.run();
+            });
+        });
+        row.addView(chip);
+        return row;
+    }
+
+    /**
      * Build one category section: a section header followed by one row per
      * source.  Each row is [checkbox] [source name] [drag handle].
      */
@@ -201,7 +266,7 @@ public class RateSourceDialogBuilder {
         section.removeAllViews();
         TextView header = new TextView(mContext);
         header.setText(titleRes);
-        header.setTextSize(16);
+        header.setTextSize(17);
         header.setTypeface(null, android.graphics.Typeface.BOLD);
         header.setTextColor(Color.BLACK);
         header.setPadding(24, 16, 0, 8);
@@ -238,7 +303,7 @@ public class RateSourceDialogBuilder {
         CheckBox cb = new CheckBox(mContext);
         cb.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
         cb.setChecked(enabled);
-        cb.setPadding(4, 0, 8, 0);
+        cb.setPadding(4, 0, 14, 0);
         final String cbKey = key;
         cb.setOnCheckedChangeListener((buttonView, isChecked) ->
                 prefs.edit().putBoolean(cbKey, isChecked).apply());
@@ -258,7 +323,7 @@ public class RateSourceDialogBuilder {
         healthIcon.setTextSize(15);
         // The glyph's extra font padding is what stretched the row.
         healthIcon.setIncludeFontPadding(false);
-        healthIcon.setPadding(4, 0, 4, 0);
+        healthIcon.setPadding(4, 0, ViewUtils.dpToPx(mContext, 12), 0);
         LinearLayout.LayoutParams healthParams =
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT);

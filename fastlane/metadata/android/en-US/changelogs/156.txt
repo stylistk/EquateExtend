@@ -1,0 +1,5 @@
+- Added currency converting proportional bill splitting tool
+- Added multi-dimension price comparison tool
+- Added math functions
+- Added trigonometry functions
+- Added home currency setting

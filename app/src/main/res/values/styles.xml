@@ -5,6 +5,15 @@
    -->
    <style name="AppBaseTheme" parent="Theme.AppCompat">
       <item name="android:listDivider">@null</item>
+      <!-- The window shows through behind the system bars, so it must be
+           white in light theme and black in dark, not the dark AppCompat
+           default in both. -->
+      <item name="android:windowBackground">@color/app_background</item>
+      <item name="android:colorBackground">@color/app_background</item>
+      <item name="android:statusBarColor">@color/app_background</item>
+      <item name="android:navigationBarColor">@color/app_background</item>
+      <item name="android:windowLightStatusBar">true</item>
+      <item name="android:windowLightNavigationBar">true</item>
    </style>
 
    <style name="AppBaseTheme.NoActionBar">

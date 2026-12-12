@@ -121,13 +121,13 @@ class UnitInitializer {
 
 
 		UnitType unitsOfVolume = new UnitType(tabNames.get(nameInd++));
-		unitsOfVolume.addUnit(new UnitScalar("tbsp", "Tablespoons", 1 / 0.00001478676478125));//exact: gal/256
-		unitsOfVolume.addUnit(new UnitScalar("cup", "Cups", 1 / 0.0002365882365));//exact: gal/16
+		unitsOfVolume.addUnit(new UnitScalar("tbsp", "Tablespoons (US)", 1 / 0.00001478676478125));//exact: gal/256
+		unitsOfVolume.addUnit(new UnitScalar("cup", "Cups (US)", 1 / 0.0002365882365));//exact: gal/16
 		unitsOfVolume.addUnit(new UnitScalar("pt", "Pints (US)", 1 / 0.000473176473));//exact: gal/8
 		unitsOfVolume.addUnit(new UnitScalar("qt", "Quarts (US)", 1 / 0.000946352946));//exact: gal/4
 		unitsOfVolume.addUnit(new UnitScalar("gal", "Gallons (US)", 1 / 0.003785411784));//exact: according to wiki
 
-		unitsOfVolume.addUnit(new UnitScalar("tsp", "Teaspoons", 1 / 0.00000492892159375));//exact: gal/768
+		unitsOfVolume.addUnit(new UnitScalar("tsp", "Teaspoons (US)", 1 / 0.00000492892159375));//exact: gal/768
 		unitsOfVolume.addUnit(new UnitScalar("fl oz", "Fluid ounces (US)", 1 / 0.0000295735295625));//exact: gal/128
 		unitsOfVolume.addUnit(new UnitScalar("mL", "Milliliters", 1E6));
 		unitsOfVolume.addUnit(new UnitScalar("L", "Liters", 1000));
@@ -145,6 +145,14 @@ class UnitInitializer {
 		unitsOfVolume.addUnit(new UnitScalar("ft\u00B3", "Cubic feet", 1 / 0.028316846592));//exact: gal/231*12^3
 		unitsOfVolume.addUnit(new UnitScalar("yd\u00B3", "Cubic yards", 1 / 0.764554857984));//exact: 3^3 ft^3
 		unitsOfVolume.addUnit(new UnitScalar("cm\u00B3", "Cubic centimeters", 1E6));
+
+		// Cooking measures differ by region.  The US spoons and cup are already
+		// above; these are the metric and UK versions plus the Australian spoon.
+		unitsOfVolume.addUnit(new UnitScalar("cup metric", "Cups (metric)", 1 / 0.00025));//250 mL
+		unitsOfVolume.addUnit(new UnitScalar("cup UK", "Cups (UK)", 1 / 0.000284130625));//284.13 mL
+		unitsOfVolume.addUnit(new UnitScalar("tbsp metric", "Tablespoons (metric/UK)", 1 / 0.000015));//15 mL
+		unitsOfVolume.addUnit(new UnitScalar("tsp metric", "Teaspoons (metric/UK)", 1 / 0.000005));//5 mL
+		unitsOfVolume.addUnit(new UnitScalar("tbsp AU", "Tablespoons (Australia)", 1 / 0.000020));//20 mL
 
 
 		unitTypeArray.add(unitsOfVolume);

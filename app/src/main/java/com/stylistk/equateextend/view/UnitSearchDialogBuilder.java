@@ -161,6 +161,7 @@ public class UnitSearchDialogBuilder {
 		listView.setDivider(null);
 		listView.setDividerHeight(0);
 		ViewUtils.applyThinScrollbar(listView, context, ViewUtils.SEARCH_LINE_COLOR, 1.25f);
+		listView.setScrollbarFadingEnabled(true);
 		ViewUtils.applyFadeEdges(listView, context);
 
 		mArrayAdapter = new FilterAdapter(context, mOriginalList);

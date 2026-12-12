@@ -260,6 +260,7 @@ public class ResultListFragment extends ListFragment {
 				@Override
 				public void run() {
 					//attempt to fix bug:
+					if (!isAdded() || getView() == null) return;
 					if (getListAdapter() == null) return;
 					//	try {
 					getListView().setSelection(getListAdapter().getCount() - 1);

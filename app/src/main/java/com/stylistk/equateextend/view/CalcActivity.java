@@ -10,8 +10,13 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -28,12 +33,17 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentStatePagerAdapter;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
 import androidx.core.view.GravityCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager.widget.ViewPager;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
+import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -53,12 +63,20 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 
 import com.stylistk.equateextend.Calculator;
+import com.stylistk.equateextend.CurrencyHelper;
 import com.stylistk.equateextend.R;
+import com.stylistk.equateextend.math.MathFunctions;
+import com.stylistk.equateextend.math.TrigFunctions;
 import com.stylistk.equateextend.view.ConvKeysFragment.OnConvertKeySelectedListener;
 import com.stylistk.equateextend.view.UnitSelectorDialogBuilder;
 import com.viewpagerindicator.TabPageIndicator;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class CalcActivity extends AppCompatActivity
@@ -113,9 +131,23 @@ public class CalcActivity extends AppCompatActivity
 	// scrolling to correct UnitType
 	private int unitPosToSelectAfterScroll = -1;
 
+	// Page order of the unit strip: unit type keys plus the math pages.
+	// Unit type indices (used by Calculator) are positions in this list with
+	// the math pages removed, so pageToUnitIndex/unitIndexToPage translate.
+	private final ArrayList<String> mPageKeys = new ArrayList<>();
+
 	// Drag-to-refresh for currency rates: drag down over the keypad
 	private ImageView mRefreshIcon;
 	private int mRefreshIconHeight = 0;
+	// Drawer tools: built as rows so each can carry a drag handle.
+	private static final String PREF_TOOL_ORDER = "drawer_tool_order";
+	// Last page shown on the unit strip, so a math page survives an app switch.
+	private static final String PREF_LAST_PAGE = "unit_last_page";
+	private static final String TOOL_PRICE = "price";
+	private static final String TOOL_BILL = "bill";
+	private LinearLayout mToolsList;
+	private final List<String> mToolOrder = new ArrayList<>();
+
 	private View mKeypad;
 	private float mDragStartY = -1f;
 	private float mDragStartX = -1f;
@@ -123,6 +155,47 @@ public class CalcActivity extends AppCompatActivity
 	private int mTouchSlop;
 	private int mRefreshThreshold;
 	private int mMaxPull;
+
+	/**
+	 * Draw the home currency into the Currencies icon, so the sidebar shows
+	 * which currency the tools will start in.
+	 */
+	private void updateCurrencyMenuItem() {
+		NavigationView settingsView = (NavigationView) findViewById(R.id.nav_settings_view);
+		if (settingsView == null) return;
+		MenuItem item = settingsView.getMenu().findItem(R.id.nav_currency_sources);
+		if (item == null) return;
+		item.setTitle(getString(R.string.rate_source_priority_title));
+		item.setIcon(buildCurrencyIcon(CurrencyHelper.getHomeCode(this)));
+	}
+
+	/**
+	 * A 24dp icon with the currency's symbol, or a small bold code when it has
+	 * no glyph.  Drawn white so the navigation view's tint colours it with the
+	 * rest of the menu icons.
+	 */
+	private Drawable buildCurrencyIcon(String code) {
+		int size = ViewUtils.dpToPx(this, 24);
+		Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+		Canvas canvas = new Canvas(bitmap);
+		Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+		paint.setColor(Color.WHITE);
+		paint.setTypeface(Typeface.DEFAULT_BOLD);
+		paint.setTextAlign(Paint.Align.CENTER);
+
+		String symbol = CurrencyHelper.symbolFor(code);
+		String text = (symbol.equals(code) || symbol.length() > 2) ? code : symbol;
+		float textSize;
+		if (text.length() <= 1) textSize = size * 0.72f;
+		else if (text.length() == 2) textSize = size * 0.56f;
+		else textSize = size * 0.38f;
+		paint.setTextSize(textSize);
+
+		Paint.FontMetrics metrics = paint.getFontMetrics();
+		float baseline = size / 2f - (metrics.ascent + metrics.descent) / 2f;
+		canvas.drawText(text, size / 2f, baseline, paint);
+		return new BitmapDrawable(getResources(), bitmap);
+	}
 
 	/**
 	 * Sidebar colors: white with black text/icons in light theme, black with
@@ -142,6 +215,173 @@ public class CalcActivity extends AppCompatActivity
 		}
 	}
 
+	/** Theme the tools header and the divider above the settings group. */
+	private void applyDrawerChrome() {
+		boolean light = ThemeHelper.isLight(this);
+		TextView toolsHeader = (TextView) findViewById(R.id.nav_tools_header);
+		if (toolsHeader != null) {
+			toolsHeader.setTextSize(18);
+			toolsHeader.setTextColor(0xFFFFBB00);
+		}
+		View divider = findViewById(R.id.nav_settings_divider);
+		if (divider != null)
+			divider.setBackgroundColor(light ? 0x1F000000 : 0x33FFFFFF);
+	}
+
+	private void buildToolRows() {
+		if (mToolsList == null) return;
+		mToolOrder.clear();
+		mToolOrder.addAll(loadToolOrder());
+		mToolsList.removeAllViews();
+		for (String key : mToolOrder) mToolsList.addView(buildToolRow(key));
+	}
+
+	private List<String> loadToolOrder() {
+		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+		String saved = prefs.getString(PREF_TOOL_ORDER, null);
+		List<String> order = new ArrayList<>();
+		if (saved != null) {
+			for (String key : saved.split(",")) {
+				if ((key.equals(TOOL_PRICE) || key.equals(TOOL_BILL))
+						&& !order.contains(key)) order.add(key);
+			}
+		}
+		for (String key : new String[]{TOOL_PRICE, TOOL_BILL})
+			if (!order.contains(key)) order.add(key);
+		return order;
+	}
+
+	private void saveToolOrder() {
+		PreferenceManager.getDefaultSharedPreferences(this).edit()
+				.putString(PREF_TOOL_ORDER, android.text.TextUtils.join(",", mToolOrder))
+				.apply();
+	}
+
+	private String toolTitle(String key) {
+		return key.equals(TOOL_PRICE)
+				? getString(R.string.price_compare_title)
+				: getString(R.string.bill_split_title);
+	}
+
+	private int toolIcon(String key) {
+		return key.equals(TOOL_PRICE) ? R.drawable.ic_tag_white : R.drawable.ic_receipt_white;
+	}
+
+	private View buildToolRow(String key) {
+		boolean light = ThemeHelper.isLight(this);
+		LinearLayout row = new LinearLayout(this);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setMinimumHeight(ViewUtils.dpToPx(this, 48));
+		row.setPadding(ViewUtils.dpToPx(this, 16), ViewUtils.dpToPx(this, 10),
+				ViewUtils.dpToPx(this, 16), ViewUtils.dpToPx(this, 10));
+		TypedValue ripple = new TypedValue();
+		getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+		row.setBackgroundResource(ripple.resourceId);
+
+		TextView handle = new TextView(this);
+		handle.setText("\u283F");
+		handle.setTextSize(20);
+		handle.setTextColor(light ? 0xFF666666 : 0xFFAAAAAA);
+		handle.setPadding(0, 0, ViewUtils.dpToPx(this, 6), 0);
+		row.addView(handle);
+
+		ImageView icon = new ImageView(this);
+		icon.setImageResource(toolIcon(key));
+		icon.setColorFilter(light ? Color.BLACK : Color.WHITE,
+				android.graphics.PorterDuff.Mode.SRC_IN);
+		row.addView(icon, new LinearLayout.LayoutParams(
+				ViewUtils.dpToPx(this, 24), ViewUtils.dpToPx(this, 24)));
+
+		TextView label = new TextView(this);
+		label.setText(toolTitle(key));
+		label.setTextSize(17);
+		label.setTextColor(light ? Color.BLACK : Color.WHITE);
+		label.setPadding(ViewUtils.dpToPx(this, 16), 0, 0, 0);
+		row.addView(label);
+
+		row.setOnClickListener(v -> {
+			DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
+			drawer.closeDrawer(GravityCompat.START);
+			drawer.post(() -> {
+				if (key.equals(TOOL_PRICE))
+					new PricePerUnitDialogBuilder(mAppContext).show();
+				else
+					new BillSplitDialogBuilder(mAppContext).show();
+			});
+		});
+		attachToolDrag(handle, row, key);
+		return row;
+	}
+
+	/** Drag a tool row by its handle and keep the new order. */
+	private void attachToolDrag(View handle, View row, String key) {
+		handle.setOnTouchListener(new View.OnTouchListener() {
+			private int dragIndex;
+			private float downY;
+			private List<Float> baseY;
+
+			private void captureBaseY() {
+				baseY = new ArrayList<>();
+				for (int i = 0; i < mToolsList.getChildCount(); i++) {
+					View child = mToolsList.getChildAt(i);
+					int[] loc = new int[2];
+					child.getLocationOnScreen(loc);
+					baseY.add((float) loc[1] + child.getHeight() / 2f);
+				}
+			}
+
+			@Override
+			public boolean onTouch(View v, MotionEvent event) {
+				switch (event.getActionMasked()) {
+					case MotionEvent.ACTION_DOWN:
+						dragIndex = mToolOrder.indexOf(key);
+						downY = event.getRawY();
+						captureBaseY();
+						v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+						row.setScaleX(1.03f);
+						row.setScaleY(1.03f);
+						row.setElevation(ViewUtils.dpToPx(CalcActivity.this, 6));
+						return true;
+					case MotionEvent.ACTION_MOVE:
+						row.setTranslationY(event.getRawY() - downY);
+						return true;
+					case MotionEvent.ACTION_UP:
+					case MotionEvent.ACTION_CANCEL:
+						row.setTranslationY(0);
+						row.setScaleX(1f);
+						row.setScaleY(1f);
+						row.setElevation(0);
+						if (event.getActionMasked() == MotionEvent.ACTION_UP
+								&& baseY != null && dragIndex >= 0) {
+							int target = nearestToolRow(baseY, event.getRawY());
+							if (target >= 0 && target != dragIndex) {
+								String moved = mToolOrder.remove(dragIndex);
+								mToolOrder.add(target, moved);
+								saveToolOrder();
+								buildToolRows();
+							}
+						}
+						return true;
+				}
+				return false;
+			}
+		});
+	}
+
+	private int nearestToolRow(List<Float> centers, float y) {
+		int best = -1;
+		float bestDistance = Float.MAX_VALUE;
+		for (int i = 0; i < centers.size(); i++) {
+			float distance = Math.abs(y - centers.get(i));
+			if (distance < bestDistance) {
+				bestDistance = distance;
+				best = i;
+			}
+		}
+		return best;
+	}
+
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		// Pick the light/dark resource set before anything is inflated.
@@ -150,6 +390,17 @@ public class CalcActivity extends AppCompatActivity
 		mAppContext = this;
 		setContentView(R.layout.drawer_layout);
 		ThemeHelper.applySystemBars(this);
+		// The content runs edge to edge so the window background shows behind
+		// the system bars; pad the content itself so controls stay clear of
+		// them, and consume the insets so the drawer does not pad twice.
+		View contentRoot = findViewById(android.R.id.content);
+		if (contentRoot != null) {
+			ViewCompat.setOnApplyWindowInsetsListener(contentRoot, (v, insets) -> {
+				Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+				v.setPadding(0, bars.top, 0, bars.bottom);
+				return WindowInsetsCompat.CONSUMED;
+			});
+		}
 
 		// Refresh icon for drag-to-refresh on keypad.  At most 50dp wide and
 		// kept just above the top edge so it slides in as the finger drags.
@@ -178,12 +429,23 @@ public class CalcActivity extends AppCompatActivity
 
 		this.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 
-		NavigationView navigationView = (NavigationView) findViewById(R.id.nav_view);
-		navigationView.setNavigationItemSelectedListener(this);
-		applyNavigationTheme(navigationView);
+		mToolsList = (LinearLayout) findViewById(R.id.nav_tools_list);
+		buildToolRows();
+		applyDrawerChrome();
+
+		// Settings live in their own view pinned to the bottom of the drawer.
+		NavigationView settingsView = (NavigationView) findViewById(R.id.nav_settings_view);
+		settingsView.setNavigationItemSelectedListener(this);
+		applyNavigationTheme(settingsView);
+		// Keep the area behind the transparent system bars the same colour as
+		// the themed window, so light mode never shows a black bar strip.
+		View drawerRoot = findViewById(R.id.drawer_layout);
+		if (drawerRoot != null)
+			drawerRoot.setBackgroundColor(ThemeHelper.isLight(this) ? Color.WHITE : Color.BLACK);
 
 		//either get old calc or create a new one
 		mCalc = Calculator.getCalculator(this);
+		updateCurrencyMenuItem();
 
 		//main result display
 		mDisplay = (EditTextDisplay) findViewById(R.id.textDisplay);
@@ -222,19 +484,6 @@ public class CalcActivity extends AppCompatActivity
 				//ViewUtils.toast("onClick",mAppContext);
 				InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
 				imm.hideSoftInputFromWindow(mDisplay.getWindowToken(), 0);
-			}
-		});
-
-		//hold click will select all text
-		mDisplay.setOnLongClickListener(new View.OnLongClickListener() {
-			@Override
-			public boolean onLongClick(View v) {
-//				//keyboard hiding wasn't working on Samsung device, brute force instead
-//				ViewUtils.toast("on long click",mAppContext);
-//				InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-//				imm.hideSoftInputFromWindow(mDisplay.getWindowToken(), 0);
-				mDisplay.selectAll();
-				return false;
 			}
 		});
 
@@ -483,6 +732,11 @@ public class CalcActivity extends AppCompatActivity
 	}
 
 	private void setupUnitTypePager() {
+		buildPageKeys();
+		// Read the last page before the pager is rebuilt: setAdapter can fire
+		// onPageSelected(0) and overwrite it.
+		final String lastPage = PreferenceManager.getDefaultSharedPreferences(this)
+				  .getString(PREF_LAST_PAGE, null);
 		//if we have no Unit Types selected from settings, don't show Units view
 		if (mCalc.getUnitTypeSize() == 0){
 			setUnitViewVisibility(UnitVisibility.HIDDEN);
@@ -498,17 +752,19 @@ public class CalcActivity extends AppCompatActivity
 		mUnitTypeViewPager.setAdapter(new FragmentStatePagerAdapter(fm) {
 			@Override
 			public int getCount() {
-				return mCalc.getUnitTypeSize();
+				return mPageKeys.size();
 			}
 
 			@Override
 			public Fragment getItem(int pos) {
-				return ConvKeysFragment.newInstance(pos);
+				if (isMathPage(pos)) return mathFragment(mPageKeys.get(pos));
+				return ConvKeysFragment.newInstance(pageToUnitIndex(pos));
 			}
 
 			@Override
 			public CharSequence getPageTitle(int pos) {
-				return mCalc.getUnitTypeName(pos % mCalc.getUnitTypeSize());
+				if (isMathPage(pos)) return MathFunctions.getPageTitle(mPageKeys.get(pos));
+				return mCalc.getUnitTypeName(pageToUnitIndex(pos));
 			}
 		});
 
@@ -521,31 +777,39 @@ public class CalcActivity extends AppCompatActivity
 			//as the page is being scrolled to
 			@Override
 			public void onPageSelected(int pos) {
-				// clear unit selection from current Unit Type before switching
-				mCalc.getCurrUnitType().clearUnitSelection();
+				if (pos >= 0 && pos < mPageKeys.size())
+					PreferenceManager.getDefaultSharedPreferences(CalcActivity.this)
+							  .edit().putString(PREF_LAST_PAGE, mPageKeys.get(pos)).apply();
+				if (!isMathPage(pos)) {
+					// clear unit selection from current Unit Type before switching
+					mCalc.getCurrUnitType().clearUnitSelection();
 
-				//update the calc with current UnitType selection
-				mCalc.setCurrentUnitTypePos(pos);
+					//update the calc with current UnitType selection
+					mCalc.setCurrentUnitTypePos(pageToUnitIndex(pos));
 
-				//if we just switched to a dynamic unit, attempt an update
-				if (mCalc.getCurrUnitType().containsDynamicUnits())
-					mCalc.refreshAllDynamicUnits(false);
+					//if we just switched to a dynamic unit, attempt an update
+					if (mCalc.getCurrUnitType().containsDynamicUnits())
+						mCalc.refreshAllDynamicUnits(false);
 
-				//clear selected unit from adjacent convert key fragment so you
-				//a bit of it
-				int currUnitTypePos = mUnitTypeViewPager.getCurrentItem();
-				clearUnitSelection(currUnitTypePos - 1);
-				clearUnitSelection(currUnitTypePos);
-				clearUnitSelection(currUnitTypePos + 1);
-				mCalc.getCurrUnitType().clearUnitSelection();
+					//clear selected unit from adjacent convert key fragment so you
+					//a bit of it
+					int currUnitTypePos = mUnitTypeViewPager.getCurrentItem();
+					clearUnitSelection(currUnitTypePos - 1);
+					clearUnitSelection(currUnitTypePos);
+					clearUnitSelection(currUnitTypePos + 1);
+					mCalc.getCurrUnitType().clearUnitSelection();
 
-				//if this change in UnitType was result of unit-ed result selection,
-				// select that unit
-				if (unitPosToSelectAfterScroll != -1){
-					ConvKeysFragment frag = getConvKeyFrag(mUnitTypeViewPager.getCurrentItem());
-					if (frag != null)
-						frag.selectUnitAtUnitArrayPos(unitPosToSelectAfterScroll);
-					unitPosToSelectAfterScroll = -1;
+					//if this change in UnitType was result of unit-ed result selection,
+					// select that unit
+					if (unitPosToSelectAfterScroll != -1){
+						ConvKeysFragment frag = getConvKeyFrag(mUnitTypeViewPager.getCurrentItem());
+						if (frag != null)
+							frag.selectUnitAtUnitArrayPos(unitPosToSelectAfterScroll);
+						unitPosToSelectAfterScroll = -1;
+					}
+				} else {
+					// math page: no unit type is current, just clear any selection
+					mCalc.getCurrUnitType().clearUnitSelection();
 				}
 
 				//clear out the unit in expression if it's now cleared
@@ -564,8 +828,11 @@ public class CalcActivity extends AppCompatActivity
 			}
 		});
 
-		//set page back to the previously selected page
-		mUnitTypeViewPager.setCurrentItem(mCalc.getUnitTypePos());
+		//set page back to the previously selected page.  A math page has no
+		//UnitType index of its own, so prefer the saved page key.
+		int restore = lastPage == null ? -1 : mPageKeys.indexOf(lastPage);
+		if (restore < 0) restore = unitIndexToPage(mCalc.getUnitTypePos());
+		mUnitTypeViewPager.setCurrentItem(restore);
 		mUnitTypeTabIndicator.notifyDataSetChanged();
 	}
 
@@ -654,6 +921,25 @@ public class CalcActivity extends AppCompatActivity
 		ViewUtils.toastCentered("Calculator reset", mAppContext);
 	}
 
+	/** The changelog with its version lines bold and dark grey. */
+	private CharSequence styleChangelog(String raw) {
+		SpannableStringBuilder styled = new SpannableStringBuilder(raw);
+		int start = 0;
+		while (start < raw.length()) {
+			int end = raw.indexOf('\n', start);
+			if (end < 0) end = raw.length();
+			String line = raw.substring(start, end).trim();
+			if (line.matches("\\d+(\\.\\d+)+")) {
+				styled.setSpan(new StyleSpan(Typeface.BOLD), start, end,
+						  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+				styled.setSpan(new ForegroundColorSpan(0xFF444444), start, end,
+						  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+			}
+			start = end + 1;
+		}
+		return styled;
+	}
+
 	/**
 	 * Helper function to create a show what's new dialog when user first opens
 	 * this version of the app
@@ -678,14 +964,8 @@ public class CalcActivity extends AppCompatActivity
 					getString(R.string.whats_new_title));
 			builder.setCustomTitle(whatsNewTitle);
 
-			SpannableStringBuilder whatsNewMsg = new SpannableStringBuilder();
-			whatsNewMsg.append(currentVersionName)
-					  .append(" (build ").append(String.valueOf(currentVersionNumber)).append(")");
-			whatsNewMsg.setSpan(new StyleSpan(Typeface.BOLD), 0, whatsNewMsg.length(),
-					  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-			whatsNewMsg.setSpan(new ForegroundColorSpan(0xFF444444), 0, whatsNewMsg.length(),
-					  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-			whatsNewMsg.append("\n\n").append(getString(R.string.version_description));
+			SpannableStringBuilder whatsNewMsg =
+					  (SpannableStringBuilder) styleChangelog(getString(R.string.version_description));
 			builder.setMessage(whatsNewMsg)
 					  .setPositiveButton("OK", new DialogInterface.OnClickListener() {
 						  @Override
@@ -735,9 +1015,9 @@ public class CalcActivity extends AppCompatActivity
 			setupUnitTypePager();
 		}
 		//if not on right page, scroll there first
-		if (visibleUnitTypeIndex != mUnitTypeViewPager.getCurrentItem()){
+		if (unitIndexToPage(visibleUnitTypeIndex) != mUnitTypeViewPager.getCurrentItem()){
 			unitPosToSelectAfterScroll = unitPos;
-			mUnitTypeViewPager.setCurrentItem(visibleUnitTypeIndex);
+			mUnitTypeViewPager.setCurrentItem(unitIndexToPage(visibleUnitTypeIndex));
 		} else {
 			ConvKeysFragment frag = getConvKeyFrag(mUnitTypeViewPager.getCurrentItem());
 			if (frag != null) frag.selectUnitAtUnitArrayPos(unitPos);
@@ -835,7 +1115,82 @@ public class CalcActivity extends AppCompatActivity
 	 * @param pos the position of the desired convert key fragment
 	 * @return will return the fragment or null if it doesn't exist at that position
 	 */
+	/**
+	 * Build mPageKeys from the saved page order: visible unit type keys plus
+	 * the enabled math pages, keeping the user's order.
+	 */
+	private void buildPageKeys() {
+		mPageKeys.clear();
+		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+		boolean fxEnabled = prefs.getBoolean(MathFunctions.PREF_FX_ENABLED, true);
+		boolean trigEnabled = prefs.getBoolean(TrigFunctions.PREF_TRIG_ENABLED, true);
+
+		List<String> visible = new ArrayList<>();
+		for (int i = 0; i < mCalc.getUnitTypeSize(); i++)
+			visible.add(mCalc.getUnitTypeList().getOrderedKey(i));
+
+		String raw = prefs.getString(MathFunctions.PREF_PAGE_ORDER, null);
+		if (raw != null) {
+			for (String key : raw.split(",")) {
+				if (MathFunctions.isMathPageKey(key)) {
+					if (isMathPageEnabled(key, fxEnabled, trigEnabled)
+							  && !mPageKeys.contains(key)) mPageKeys.add(key);
+				} else if (visible.contains(key) && !mPageKeys.contains(key)) {
+					mPageKeys.add(key);
+				}
+			}
+		} else {
+			// Fresh install: the math pages lead the strip, trig ahead of fx.
+			if (trigEnabled) mPageKeys.add(TrigFunctions.TRIG_PAGE_KEY);
+			if (fxEnabled) mPageKeys.add(MathFunctions.FX_PAGE_KEY);
+		}
+		for (String key : visible)
+			if (!mPageKeys.contains(key)) mPageKeys.add(key);
+		// Pages missing from an older saved order: trig slots in ahead of fx.
+		if (trigEnabled && !mPageKeys.contains(TrigFunctions.TRIG_PAGE_KEY)) {
+			int fx = mPageKeys.indexOf(MathFunctions.FX_PAGE_KEY);
+			if (fx >= 0) mPageKeys.add(fx, TrigFunctions.TRIG_PAGE_KEY);
+			else mPageKeys.add(TrigFunctions.TRIG_PAGE_KEY);
+		}
+		if (fxEnabled && !mPageKeys.contains(MathFunctions.FX_PAGE_KEY))
+			mPageKeys.add(MathFunctions.FX_PAGE_KEY);
+	}
+
+	private boolean isMathPageEnabled(String key, boolean fxEnabled, boolean trigEnabled) {
+		return TrigFunctions.TRIG_PAGE_KEY.equals(key) ? trigEnabled : fxEnabled;
+	}
+
+	private boolean isMathPage(int pos) {
+		return pos >= 0 && pos < mPageKeys.size()
+				  && MathFunctions.isMathPageKey(mPageKeys.get(pos));
+	}
+
+	private Fragment mathFragment(String key) {
+		if (TrigFunctions.TRIG_PAGE_KEY.equals(key)) return TrigKeysFragment.newInstance();
+		return FxKeysFragment.newInstance();
+	}
+
+	/** Unit type index (Calculator's numbering) for a page position. */
+	private int pageToUnitIndex(int page) {
+		int mathPages = 0;
+		for (int i = 0; i < page && i < mPageKeys.size(); i++)
+			if (MathFunctions.isMathPageKey(mPageKeys.get(i))) mathPages++;
+		return page - mathPages;
+	}
+
+	/** Page position for a unit type index. */
+	private int unitIndexToPage(int unitIndex) {
+		int seen = 0;
+		for (int i = 0; i < mPageKeys.size(); i++) {
+			if (MathFunctions.isMathPageKey(mPageKeys.get(i))) continue;
+			if (seen == unitIndex) return i;
+			seen++;
+		}
+		return unitIndex;
+	}
+
 	private ConvKeysFragment getConvKeyFrag(int pos) {
+		if (isMathPage(pos)) return null;
 		FragmentStatePagerAdapter tempAdapter =
 				  (FragmentStatePagerAdapter) mUnitTypeViewPager.getAdapter();
 		//make sure we aren't trying to access an invalid page fragment
@@ -877,7 +1232,13 @@ public class CalcActivity extends AppCompatActivity
 				} else if (id == R.id.nav_theme){
 					showThemeDialog();
 				} else if (id == R.id.nav_currency_sources){
-					new RateSourceDialogBuilder(mAppContext).show();
+					RateSourceDialogBuilder rateDialog = new RateSourceDialogBuilder(mAppContext);
+					rateDialog.setOnHomeCurrencyChanged(CalcActivity.this::updateCurrencyMenuItem);
+					rateDialog.show();
+				} else if (id == R.id.nav_bill_split){
+					new BillSplitDialogBuilder(mAppContext).show();
+				} else if (id == R.id.nav_price_compare){
+					new PricePerUnitDialogBuilder(mAppContext).show();
 				} else if (id == R.id.nav_about){
 					PackageInfo pInfo;
 					String version = "unknown";
@@ -893,14 +1254,10 @@ public class CalcActivity extends AppCompatActivity
 
 					AlertDialog.Builder aboutBuilder = new AlertDialog.Builder(mAppContext, R.style.AppTheme_Dialog);
 					aboutBuilder.setCustomTitle(aboutTitle);
-					SpannableStringBuilder aboutMsg = new SpannableStringBuilder();
-					aboutMsg.append(version);
-					aboutMsg.setSpan(new StyleSpan(Typeface.BOLD), 0, aboutMsg.length(),
-							  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-					aboutMsg.setSpan(new ForegroundColorSpan(0xFF444444), 0, aboutMsg.length(),
-							  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-					aboutMsg.append("\n\n").append(getString(R.string.version_description))
-							  .append("\n\n---\n");
+					SpannableStringBuilder aboutMsg =
+							  (SpannableStringBuilder) styleChangelog(
+										getString(R.string.version_description));
+					aboutMsg.append("\n\n---\n");
 					String forked = getString(R.string.forked_from);
 					int forkStart = aboutMsg.length();
 					aboutMsg.append(forked);

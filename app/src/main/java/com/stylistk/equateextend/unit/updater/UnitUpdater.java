@@ -51,6 +51,9 @@ public class UnitUpdater {
 	 */
 	public void update(UnitType ut, boolean forced) {
 		if (!ut.containsDynamicUnits()) return;
+		// Two triggers can fire together (resume plus page selection); only
+		// one fetch per unit type at a time, so the user gets one toast.
+		if (ut.isUpdating()) return;
 
 		// Check if any rate source is selected; if none, don't fetch
 		List<String> selectedSources = getSelectedRateSources();
@@ -68,10 +71,8 @@ public class UnitUpdater {
 			new UpdateCurrenciesAsyncTask(ut, forced, mUnitsToUpdate, mContext, selectedSources)
 					.execute();
 
-		} else {
-			ViewUtils.toast(mContext.getText(R.string.words_units_up_to_date)
-					.toString(), mContext);
 		}
+		// Nothing updated: stay quiet.  A real update still toasts when done.
 	}
 
 	/**

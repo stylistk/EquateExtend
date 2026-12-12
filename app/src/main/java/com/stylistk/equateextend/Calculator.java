@@ -2,8 +2,10 @@ package com.stylistk.equateextend;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.preference.PreferenceManager;
 import android.text.Spanned;
 
+import com.stylistk.equateextend.math.TrigFunctions;
 import com.stylistk.equateextend.unit.Unit;
 import com.stylistk.equateextend.unit.UnitType;
 import com.stylistk.equateextend.unit.UnitTypeList;
@@ -240,12 +242,28 @@ public class Calculator {
 	}
 
 
+	/** Read the Trig page's DEG/RAD setting into the solver. */
+	private void applyAngleMode() {
+		if (mAppContext == null) return;
+		boolean degrees = PreferenceManager.getDefaultSharedPreferences(mAppContext)
+				  .getBoolean(TrigFunctions.PREF_ANGLE_DEGREES, true);
+		mSolver.setDegrees(degrees);
+	}
+
+	/** Force the angle mode, for tests without an Android context. */
+	void setAngleDegrees(boolean degrees) {
+		mSolver.setDegrees(degrees);
+	}
+
 	/**
 	 * Passed a key from calculator (num/op/back/clear/eq) and distributes it to its proper function
 	 *
 	 * @param sKey is either single character (but still a String) or a string from result list
 	 */
 	public CalculatorResultFlags parseKeyPressed(String sKey) {
+		// Keep the solver in step with the Trig page's DEG/RAD key.
+		applyAngleMode();
+
 		//create a return object
 		CalculatorResultFlags resultFlags = new CalculatorResultFlags();
 

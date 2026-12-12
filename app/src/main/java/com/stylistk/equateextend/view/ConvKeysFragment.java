@@ -177,9 +177,8 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                                 mSearchDialogBuilder.cancelDialog();
                                 UnitSearchItem selectedItem = mSearchDialogBuilder.getItem(position);
-                                mUnitType.swapUnits(buttonPos, mUnitType
+                                swapUnitAndRefresh(buttonPos, mUnitType
                                           .findButtonPositionforUnitArrayPos(selectedItem.getUnitPosition()));
-                                refreshButtonText(buttonPos);
                             }
                         });
                     }
@@ -187,8 +186,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                         createMoreUnitsDialog(title, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int item) {
-                                mUnitType.swapUnits(buttonPos, item + mNumConvButtons);
-                                refreshButtonText(buttonPos);
+                                swapUnitAndRefresh(buttonPos, item + mNumConvButtons);
                             }
                         }, null);
                     }
@@ -368,6 +366,9 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                         row.setTag(new View[]{yearText, radio});
                     }
                     yearText.setText(years[position]);
+                    yearText.setTypeface(null, position == selected[0]
+                            ? android.graphics.Typeface.BOLD
+                            : android.graphics.Typeface.NORMAL);
                     radio.setImageResource(position == selected[0]
                             ? R.drawable.ic_radio_checked_black
                             : R.drawable.ic_radio_unchecked);
@@ -415,6 +416,11 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                 int width = getResources().getDisplayMetrics().widthPixels - 2 * side;
                 window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
             }
+            // Open with the active year centered in the list.
+            yearList.post(() -> {
+                int offset = Math.max(0, (listHeight - rowHeight) / 2);
+                yearList.setSelectionFromTop(Math.max(0, selected[0]), offset);
+            });
         }
         else
             tryConvert(buttonPos);
@@ -481,6 +487,25 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
         }
 
         setSelectedButtonHighlight(false);
+    }
+
+    /**
+     * Swap the units on two keys and redraw every key afterwards.  The
+     * selection highlight belongs to the selected unit's key, and a swap can
+     * move that unit to another key (or into the overflow list), so the old
+     * highlight has to be cleared before redrawing or the key keeps its
+     * accent background while its text turns accent too.
+     */
+    private void swapUnitAndRefresh(int pos1, int pos2) {
+        if (mConvButton == null) return;
+        for (Button b : mConvButton) b.setSelected(false);
+        mUnitType.swapUnits(pos1, pos2);
+        refreshAllButtonsText();
+        // The selected unit is no longer on a visible key: drop the selection.
+        if (mUnitType.isUnitSelected() && mUnitType.getCurrUnitButtonPos() >= mNumConvButtons) {
+            mUnitType.clearUnitSelection();
+            clearButtonSelection();
+        }
     }
 
 

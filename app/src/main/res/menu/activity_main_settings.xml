@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+   <!-- Settings: app configuration, pinned to the bottom of the drawer. -->
+   <group android:id="@+id/grp_settings" android:checkableBehavior="none" >
+      <item
+         android:id="@+id/nav_currency_sources"
+         android:icon="@drawable/ic_currency_white"
+         android:title="@string/rate_source_priority_title"/>
+      <item
+         android:id="@+id/nav_unit_selector"
+         android:icon="@drawable/ic_search_white"
+         android:title="@string/unit_selector"/>
+      <item
+         android:id="@+id/nav_theme"
+         android:icon="@drawable/ic_moon_white"
+         android:title="@string/theme_title"/>
+      <item
+         android:id="@+id/nav_about"
+         android:icon="@drawable/ic_help_white"
+         android:title="@string/about"/>
+   </group>
+</menu>

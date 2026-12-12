@@ -2,8 +2,10 @@
 <resources>
 
    <string name="app_name">Equate Extend</string>
-   <string name="app_phrase">unit converting calculator</string>
+   <string name="app_phrase">multifunction unit calculator</string>
    <string name="action_settings">Settings</string>
+   <string name="bill_split_title">Split Bills</string>
+   <string name="price_compare_title">Compare Prices</string>
 
    <string name="decimal_button">.</string>
    <string name="equals_button">=</string>
@@ -96,7 +98,7 @@
    <string name="unit_selector_select_all">Select all</string>
    <string name="find_unit_hint">Find unit:</string>
    <string name="whats_new">Equate Extend</string>
-   <string name="version_description">• Currency rate fetching fixed\n• Currency provider selection added\n• Merged unit search &amp; display dialog\n• Full aesthetic overhaul\n• Theme selection added</string>
+   <string name="version_description">2.2.0-rc1\n• Added currency converting proportional bill splitting tool\n• Added multi-dimension price comparison tool\n• Added math functions\n• Added trigonometry functions\n• Added home currency setting\n\n2.1.0\n• Currency rate fetching fixed\n• Currency provider selection added\n• Merged unit search &amp; display dialog\n• Full aesthetic overhaul\n• Theme selection added</string>
    <string name="version_build"><b>%1$s</b> (build <b>%2$d</b>)</string>
 
 
@@ -182,8 +184,8 @@
    <string name="rate_source_title">Currency Rate Sources</string>
    <string name="rate_source_subtitle">Choose which services to fetch rates from</string>
    <string name="rate_source_no_selection">No source selected!</string>
-   <string name="rate_source_fiat_category">Fiat Sources</string>
-   <string name="rate_source_crypto_category">Crypto Sources</string>
+   <string name="rate_source_fiat_category">Fiat</string>
+   <string name="rate_source_crypto_category">Crypto</string>
    <string name="rate_source_floatrates">Floatrates</string>
    <string name="rate_source_frankfurter">Frankfurter</string>
    <string name="rate_source_exchangeratehost">exchangerate.host</string>
@@ -198,7 +200,7 @@
    <string name="rate_source_all_fail">All rate sources failed to fetch.</string>
    <string name="rate_source_no_fiat_sources">No fiat rate sources enabled!</string>
    <string name="rate_source_no_crypto_sources">No crypto rate sources enabled!</string>
-   <string name="rate_source_priority_title">Currency Sources</string>
+   <string name="rate_source_priority_title">Currencies</string>
    <string name="rate_source_priority_summary">Reorder currency rate sources by fetch priority</string>
    <string name="rate_source_priority_hint">Drag sources up or down to set fetch priority</string>
    <string name="rate_source_refresh">Check sources</string>

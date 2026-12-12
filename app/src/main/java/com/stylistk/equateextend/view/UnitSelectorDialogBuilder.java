@@ -24,6 +24,9 @@ import android.widget.TextView;
 
 import com.stylistk.equateextend.Calculator;
 import com.stylistk.equateextend.R;
+import com.stylistk.equateextend.ResourceArrayParser;
+import com.stylistk.equateextend.math.MathFunctions;
+import com.stylistk.equateextend.math.TrigFunctions;
 import com.stylistk.equateextend.unit.UnitType;
 import com.stylistk.equateextend.unit.UnitTypeList;
 
@@ -74,6 +77,10 @@ public class UnitSelectorDialogBuilder {
 	private final List<LinearLayout> mCategoryRowList = new ArrayList<>();
 	// Expansion survives a rebuild after a drag reorder.
 	private final Map<String, Boolean> mSavedExpanded = new LinkedHashMap<>();
+	// Whether the fx page is shown on the unit strip.
+	private boolean mFxEnabled;
+	// Whether the Trig page is shown on the unit strip.
+	private boolean mTrigEnabled;
 
 	private static class UnitRow {
 		final View view;
@@ -88,11 +95,13 @@ public class UnitSelectorDialogBuilder {
 		mContext = context;
 		mCalc = Calculator.getCalculator(context.getApplicationContext());
 		mUnitTypeList = mCalc.getUnitTypeList();
-		mCategoryOrder.addAll(mUnitTypeList.getAllKeys());
 
 		// The real source of truth is the same preference the settings
 		// "Displayed unit types" dialog uses, so both stay in sync.
 		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+		mFxEnabled = prefs.getBoolean(MathFunctions.PREF_FX_ENABLED, true);
+		mTrigEnabled = prefs.getBoolean(TrigFunctions.PREF_TRIG_ENABLED, true);
+		buildCategoryOrder(prefs);
 		Set<String> selected = prefs.getStringSet(PrefKeys.UNIT_TYPE_PREF_KEY, null);
 		if (selected != null) {
 			for (String key : mUnitTypeList.getAllKeys()) {
@@ -103,6 +112,46 @@ public class UnitSelectorDialogBuilder {
 			if (saved != null) mDisabledCategories.addAll(saved);
 		}
 		mInitialDisabled.addAll(mDisabledCategories);
+	}
+
+	/**
+	 * Fill mCategoryOrder from the saved page order, then any missing unit
+	 * type, and finally every math page so they are always listed.
+	 */
+	private void buildCategoryOrder(SharedPreferences prefs) {
+		List<String> unitKeys = mUnitTypeList.getAllKeys();
+		mCategoryOrder.clear();
+		String raw = prefs.getString(MathFunctions.PREF_PAGE_ORDER, null);
+		if (raw != null) {
+			for (String key : raw.split(",")) {
+				if (MathFunctions.isMathPageKey(key)) {
+					if (!mCategoryOrder.contains(key)) mCategoryOrder.add(key);
+				} else if (unitKeys.contains(key) && !mCategoryOrder.contains(key)) {
+					mCategoryOrder.add(key);
+				}
+			}
+		}
+		for (String key : unitKeys)
+			if (!mCategoryOrder.contains(key)) mCategoryOrder.add(key);
+		// Fresh install: the math pages lead the strip, trig ahead of fx.
+		// With a saved order, a missing page slots in ahead of fx.
+		if (!mCategoryOrder.contains(TrigFunctions.TRIG_PAGE_KEY)) {
+			if (raw == null) {
+				mCategoryOrder.add(0, TrigFunctions.TRIG_PAGE_KEY);
+			} else {
+				int fx = mCategoryOrder.indexOf(MathFunctions.FX_PAGE_KEY);
+				if (fx >= 0) mCategoryOrder.add(fx, TrigFunctions.TRIG_PAGE_KEY);
+				else mCategoryOrder.add(TrigFunctions.TRIG_PAGE_KEY);
+			}
+		}
+		if (!mCategoryOrder.contains(MathFunctions.FX_PAGE_KEY)) {
+			if (raw == null) {
+				int trig = mCategoryOrder.indexOf(TrigFunctions.TRIG_PAGE_KEY);
+				mCategoryOrder.add(trig + 1, MathFunctions.FX_PAGE_KEY);
+			} else {
+				mCategoryOrder.add(MathFunctions.FX_PAGE_KEY);
+			}
+		}
 	}
 
 	/** Callback that runs whenever a category is toggled, to update the main screen live. */
@@ -169,6 +218,7 @@ public class UnitSelectorDialogBuilder {
 		ScrollView scrollView = new ScrollView(mContext);
 		scrollView.setFillViewport(true);
 		ViewUtils.applyThinScrollbar(scrollView, mContext, ViewUtils.SEARCH_LINE_COLOR, 1.25f);
+		scrollView.setScrollbarFadingEnabled(true);
 		ViewUtils.applyFadeEdges(scrollView, mContext);
 		mRoot = new LinearLayout(mContext);
 		mRoot.setOrientation(LinearLayout.VERTICAL);
@@ -178,9 +228,21 @@ public class UnitSelectorDialogBuilder {
 		builder.setView(outer);
 
 		builder.setPositiveButton(android.R.string.ok, (dialog, which) -> {
-			// Apply the dragged order before the selection so setOrdered()
-			// rebuilds the visible list in the new order.
-			mUnitTypeList.setFullOrder(mCategoryOrder);
+			// Save the page order (unit types plus fx) and apply the unit-only
+			// order before the selection so setOrdered() rebuilds it in place.
+			List<String> unitOrder = new ArrayList<>();
+			StringBuilder pageOrder = new StringBuilder();
+			for (String key : mCategoryOrder) {
+				if (pageOrder.length() > 0) pageOrder.append(',');
+				pageOrder.append(key);
+				if (!MathFunctions.isMathPageKey(key)) unitOrder.add(key);
+			}
+			PreferenceManager.getDefaultSharedPreferences(mContext).edit()
+					  .putString(MathFunctions.PREF_PAGE_ORDER, pageOrder.toString())
+					  .putBoolean(MathFunctions.PREF_FX_ENABLED, mFxEnabled)
+					  .putBoolean(TrigFunctions.PREF_TRIG_ENABLED, mTrigEnabled)
+					  .apply();
+			mUnitTypeList.setFullOrder(unitOrder);
 			saveSelection();
 			// Only now apply the selection to the main screen; toggles made
 			// while the dialog was open stay pending until OK.
@@ -224,8 +286,15 @@ public class UnitSelectorDialogBuilder {
 		mUnitRows.clear();
 
 		for (String typeKey : new ArrayList<>(mCategoryOrder)) {
+			if (MathFunctions.isMathPageKey(typeKey)) {
+				buildMathRow(typeKey);
+				continue;
+			}
 			UnitType unitType = mUnitTypeList.get(typeKey);
-			String typeName = unitType.getUnitTypeName();
+			// The strip stays short ("Fuel Eco"); this list has room for the
+			// full name ("Fuel Economy").
+			String typeName = ResourceArrayParser.getLongNameFromTabName(
+					  unitType.getUnitTypeName(), mContext.getResources());
 			final String fKey = typeKey;
 
 			LinearLayout categoryRow = new LinearLayout(mContext);
@@ -305,6 +374,80 @@ public class UnitSelectorDialogBuilder {
 		}
 	}
 
+	/**
+	 * Math pages are not unit types: each has a grip, a show/hide checkbox, a
+	 * title and a chevron that reveals the keys it offers.
+	 */
+	private void buildMathRow(final String pageKey) {
+		final String title = MathFunctions.getPageLongTitle(pageKey);
+		LinearLayout row = new LinearLayout(mContext);
+		row.setOrientation(LinearLayout.HORIZONTAL);
+		row.setGravity(Gravity.CENTER_VERTICAL);
+		row.setPadding(0, dp(10), 0, dp(4));
+
+		TextView grip = new TextView(mContext);
+		grip.setText("\u283F");
+		grip.setTextSize(20);
+		grip.setTextColor(0xFF444444);
+		grip.setPadding(dp(2), 0, dp(10), 0);
+		grip.setContentDescription("Reorder " + title);
+		row.addView(grip);
+
+		CheckBox cb = new CheckBox(mContext);
+		cb.setButtonTintList(ColorStateList.valueOf(Color.BLACK));
+		cb.setChecked(isMathPageEnabled(pageKey));
+		cb.setPadding(0, 0, dp(8), 0);
+		cb.setOnCheckedChangeListener(
+				  (buttonView, isChecked) -> setMathPageEnabled(pageKey, isChecked));
+		row.addView(cb);
+
+		TextView header = new TextView(mContext);
+		header.setText(title);
+		header.setTextSize(18);
+		header.setTypeface(null, Typeface.BOLD);
+		header.setTextColor(Color.BLACK);
+		header.setLayoutParams(new LinearLayout.LayoutParams(
+				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+		row.addView(header);
+
+		ImageView chevron = new ImageView(mContext);
+		chevron.setImageResource(R.drawable.ic_chevron_up);
+		chevron.setColorFilter(Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN);
+		chevron.setPadding(dp(4), dp(4), dp(4), dp(4));
+		row.addView(chevron);
+
+		row.setOnClickListener(v -> toggleCategory(pageKey));
+
+		mRoot.addView(row);
+		mCategoryRowList.add(row);
+		mCategoryRows.put(pageKey, row);
+		mCategoryHeaders.put(pageKey, header);
+		mCategoryChevrons.put(pageKey, chevron);
+
+		boolean expanded = Boolean.TRUE.equals(mSavedExpanded.get(pageKey));
+		mCategoryExpanded.put(pageKey, expanded);
+		chevron.setRotation(expanded ? 0f : 180f);
+
+		LinearLayout container = new LinearLayout(mContext);
+		container.setOrientation(LinearLayout.VERTICAL);
+		container.setPadding(0, 0, 0, dp(4));
+		container.setVisibility(expanded ? View.VISIBLE : View.GONE);
+		mCategoryContainers.put(pageKey, container);
+		mRoot.addView(container);
+		if (expanded) container.post(() -> populateCategory(pageKey, container));
+
+		attachGripDrag(grip, row, pageKey);
+	}
+
+	private boolean isMathPageEnabled(String pageKey) {
+		return TrigFunctions.TRIG_PAGE_KEY.equals(pageKey) ? mTrigEnabled : mFxEnabled;
+	}
+
+	private void setMathPageEnabled(String pageKey, boolean enabled) {
+		if (TrigFunctions.TRIG_PAGE_KEY.equals(pageKey)) mTrigEnabled = enabled;
+		else mFxEnabled = enabled;
+	}
+
 	/** Let the braille grip drag its category header to a new position. */
 	private void attachGripDrag(final TextView grip, final LinearLayout row,
 								final String typeKey) {
@@ -378,12 +521,17 @@ public class UnitSelectorDialogBuilder {
 	/** Build the read-only unit rows for one category the first time it opens. */
 	private void populateCategory(String typeKey, LinearLayout container) {
 		if (mUnitRows.containsKey(typeKey)) return;
-		// Line the unit rows up with the category header text.
+		// Line the rows up with the category header text.
 		TextView header = mCategoryHeaders.get(typeKey);
 		int indent = header != null && header.getLeft() > 0 ? header.getLeft() : dp(40);
 		container.setPadding(indent, 0, 0, dp(4));
-		UnitType unitType = mUnitTypeList.get(typeKey);
 		List<UnitRow> rows = new ArrayList<>();
+		if (MathFunctions.isMathPageKey(typeKey)) {
+			populateMathRows(typeKey, rows, container);
+			mUnitRows.put(typeKey, rows);
+			return;
+		}
+		UnitType unitType = mUnitTypeList.get(typeKey);
 		for (int u = 0; u < unitType.size(); u++) {
 			com.stylistk.equateextend.unit.Unit unit = unitType.getUnitPosInUnitArray(u);
 			if (unit.getAbbreviation().equals("")) continue;
@@ -425,6 +573,64 @@ public class UnitSelectorDialogBuilder {
 					(unit.getLongName() + " " + unit.getAbbreviation()).toLowerCase()));
 		}
 		mUnitRows.put(typeKey, rows);
+	}
+
+	/**
+	 * Read-only list of a math page's functions, with the symbol on the right
+	 * like a unit abbreviation.  fx keeps its saved key order; trig is fixed.
+	 */
+	private void populateMathRows(String pageKey, List<UnitRow> rows, LinearLayout container) {
+		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
+		List<MathFunctions.Fn> order = new ArrayList<>();
+		if (MathFunctions.FX_PAGE_KEY.equals(pageKey)) {
+			String raw = prefs.getString(MathFunctions.PREF_FX_ORDER, null);
+			if (raw != null) {
+				for (String id : raw.split(",")) {
+					MathFunctions.Fn fn = MathFunctions.getById(id);
+					if (fn != null && !containsFn(order, fn.id)) order.add(fn);
+				}
+			}
+		}
+		for (MathFunctions.Fn fn : getMathCatalog(pageKey))
+			if (!containsFn(order, fn.id)) order.add(fn);
+
+		for (MathFunctions.Fn fn : order) {
+			LinearLayout row = new LinearLayout(mContext);
+			row.setOrientation(LinearLayout.HORIZONTAL);
+			row.setGravity(Gravity.CENTER_VERTICAL);
+			row.setPadding(0, dp(4), dp(6), dp(4));
+
+			TextView nameText = new TextView(mContext);
+			nameText.setText(fn.name);
+			nameText.setTextColor(Color.BLACK);
+			nameText.setTextSize(17);
+			nameText.setLayoutParams(new LinearLayout.LayoutParams(
+					0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+			row.addView(nameText);
+
+			TextView symbolText = new TextView(mContext);
+			symbolText.setText(fn.label);
+			symbolText.setTextColor(0xFF444444);
+			symbolText.setTextSize(15);
+			symbolText.setGravity(Gravity.END);
+			symbolText.setPadding(0, 0, dp(6), 0);
+			row.addView(symbolText);
+
+			container.addView(row);
+			rows.add(new UnitRow(row, (fn.name + " " + fn.label).toLowerCase()));
+		}
+	}
+
+	/** The function catalog behind a math page key. */
+	private static List<MathFunctions.Fn> getMathCatalog(String pageKey) {
+		return TrigFunctions.TRIG_PAGE_KEY.equals(pageKey)
+				  ? TrigFunctions.getCatalog() : MathFunctions.getCatalog();
+	}
+
+	private static boolean containsFn(List<MathFunctions.Fn> list, String id) {
+		for (MathFunctions.Fn fn : list)
+			if (fn.id.equals(id)) return true;
+		return false;
 	}
 
 	private void toggleCategory(String typeKey) {
@@ -571,6 +777,11 @@ public class UnitSelectorDialogBuilder {
 	/** Cheap model-side check: does any unit in this category match the query? */
 	private boolean categoryHasMatch(String typeKey, String query) {
 		if (query.isEmpty()) return true;
+		if (MathFunctions.isMathPageKey(typeKey)) {
+			for (MathFunctions.Fn fn : getMathCatalog(typeKey))
+				if ((fn.name + " " + fn.label).toLowerCase().contains(query)) return true;
+			return false;
+		}
 		UnitType unitType = mUnitTypeList.get(typeKey);
 		for (int u = 0; u < unitType.size(); u++) {
 			com.stylistk.equateextend.unit.Unit unit = unitType.getUnitPosInUnitArray(u);
