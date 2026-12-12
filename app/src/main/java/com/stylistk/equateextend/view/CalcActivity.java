@@ -1291,6 +1291,11 @@ public class CalcActivity extends AppCompatActivity
 					aboutDialog.show();
 					StyleHelper.applyDialog(aboutDialog);
 					ViewUtils.applyDialogSideMargin(aboutDialog, mAppContext, 36);
+					// The platform divider under the title reads as a pale
+					// yellow line on the amber dialog; this dialog has enough
+					// spacing without it.
+					aboutDialog.getWindow().getDecorView().post(
+							  () -> removeTitleDividerAndFade(aboutDialog, aboutTitle));
 					TextView aboutMessage = aboutDialog.findViewById(android.R.id.message);
 					if (aboutMessage != null) {
 						aboutMessage.setMovementMethod(
@@ -1301,6 +1306,33 @@ public class CalcActivity extends AppCompatActivity
 			}
 		});
 		return true;
+	}
+
+	/** Drop the title divider and the fading edges from a dialog's chrome. */
+	private static void removeTitleDividerAndFade(android.app.Dialog dialog,
+			  TextView title) {
+		if (dialog == null || dialog.getWindow() == null || title == null) return;
+		// The header's parent is the row that also holds the divider.
+		if (title.getParent() instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup) title.getParent();
+			for (int i = 0; i < group.getChildCount(); i++) {
+				View child = group.getChildAt(i);
+				if (child != title && !(child instanceof TextView))
+					child.setVisibility(View.GONE);
+			}
+		}
+		disableFading(dialog.getWindow().getDecorView());
+	}
+
+	private static void disableFading(View root) {
+		if (root instanceof android.widget.ScrollView) {
+			((android.widget.ScrollView) root).setVerticalFadingEdgeEnabled(false);
+			((android.widget.ScrollView) root).setHorizontalFadingEdgeEnabled(false);
+		}
+		if (!(root instanceof ViewGroup)) return;
+		ViewGroup group = (ViewGroup) root;
+		for (int i = 0; i < group.getChildCount(); i++)
+			disableFading(group.getChildAt(i));
 	}
 
 	/**

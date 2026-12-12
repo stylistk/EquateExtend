@@ -160,7 +160,7 @@ public class UnitSearchDialogBuilder {
 		// The currency selector is a plain list: no row dividers.
 		listView.setDivider(null);
 		listView.setDividerHeight(0);
-		ViewUtils.applyThinScrollbar(listView, context, ViewUtils.SEARCH_LINE_COLOR, 1.25f);
+		ViewUtils.applyThinScrollbar(listView, context, ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
 		listView.setScrollbarFadingEnabled(true);
 		ViewUtils.applyFadeEdges(listView, context);
 

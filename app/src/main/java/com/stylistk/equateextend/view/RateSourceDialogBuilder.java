@@ -366,6 +366,9 @@ public class RateSourceDialogBuilder {
                         dragIndex = workingOrder.indexOf(key);
                         downY = event.getRawY();
                         captureBaseY();
+                        // The dialog list lives in a ScrollView; without this
+                        // the scroll view steals the drag after one row.
+                        ViewUtils.disallowAncestorIntercept(v, true);
                         v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                         v.setBackgroundColor(0x55FFFFFF);
                         row.setScaleX(1.06f);
@@ -378,6 +381,7 @@ public class RateSourceDialogBuilder {
                         return true;
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
+                        ViewUtils.disallowAncestorIntercept(v, false);
                         if (dragIndex >= 0) {
                             v.setBackgroundColor(0x00FFFFFF);
                             row.setScaleX(1f);

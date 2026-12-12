@@ -217,7 +217,7 @@ public class UnitSelectorDialogBuilder {
 		// Scrollable category list
 		ScrollView scrollView = new ScrollView(mContext);
 		scrollView.setFillViewport(true);
-		ViewUtils.applyThinScrollbar(scrollView, mContext, ViewUtils.SEARCH_LINE_COLOR, 1.25f);
+		ViewUtils.applyThinScrollbar(scrollView, mContext, ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
 		scrollView.setScrollbarFadingEnabled(true);
 		ViewUtils.applyFadeEdges(scrollView, mContext);
 		mRoot = new LinearLayout(mContext);
@@ -479,8 +479,7 @@ public class UnitSelectorDialogBuilder {
 						v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
 						row.setAlpha(0.6f);
 						row.setTranslationY(0f);
-						if (row.getParent() != null)
-							row.getParent().requestDisallowInterceptTouchEvent(true);
+						ViewUtils.disallowAncestorIntercept(v, true);
 						return true;
 					case MotionEvent.ACTION_MOVE:
 						if (dragIndex < 0) return true;
@@ -488,8 +487,7 @@ public class UnitSelectorDialogBuilder {
 						return true;
 					case MotionEvent.ACTION_UP:
 					case MotionEvent.ACTION_CANCEL:
-						if (row.getParent() != null)
-							row.getParent().requestDisallowInterceptTouchEvent(false);
+						ViewUtils.disallowAncestorIntercept(v, false);
 						row.setAlpha(1f);
 						row.setTranslationY(0f);
 						if (dragIndex >= 0 && event.getActionMasked() == MotionEvent.ACTION_UP) {

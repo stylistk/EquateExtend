@@ -57,6 +57,10 @@ public class ViewUtils {
 	/** Charcoal used for search underlines and scroll indicators, at 25% opacity. */
 	public static final int SEARCH_LINE_COLOR = 0x40333333;
 
+	/** Shared look for every dialog scroll indicator: thin and faint. */
+	public static final int DIALOG_SCROLLBAR_COLOR = 0x33333333;
+	public static final float DIALOG_SCROLLBAR_WIDTH_DP = 1.5f;
+
 	/**
 	 * Style an EditText as the search field used by the Unit View and Change
 	 * Currency dialogs.  Both dialogs call this so the hint, cursor, text and
@@ -159,6 +163,10 @@ public class ViewUtils {
 				if (!isScrollable(child)) {
 					ScrollView scroll = new ScrollView(c);
 					scroll.setFillViewport(false);
+					// No fading edge: on a light dialog it reads as a thin
+					// white line at the bottom of the content.
+					scroll.setVerticalFadingEdgeEnabled(false);
+					scroll.setHorizontalFadingEdgeEnabled(false);
 					panel.removeView(child);
 					scroll.addView(child, new FrameLayout.LayoutParams(
 							  ViewGroup.LayoutParams.MATCH_PARENT,
@@ -172,7 +180,10 @@ public class ViewUtils {
 
 		final View decor = w.getDecorView();
 		decor.post(() -> {
-			int maxH = (int) (dm.heightPixels * 0.92f);
+			// Keep a strip free above and below the window so its elevation
+			// shadow has room to fade instead of being cut at the screen edge.
+			int maxH = Math.min((int) (dm.heightPixels * 0.92f),
+					  dm.heightPixels - dpToPx(c, 96));
 			int width = w.getAttributes().width > 0
 					  ? w.getAttributes().width : dm.widthPixels;
 			decor.measure(
@@ -183,7 +194,41 @@ public class ViewUtils {
 				attrs.height = maxH;
 				w.setAttributes(attrs);
 			}
+			styleScrollbars(decor, c);
 		});
+	}
+
+	/**
+	 * Give every scrollable child the same thin, faint indicator.  Dialogs
+	 * build their lists in many places, so a tree walk is the only way they
+	 * all match.
+	 */
+	public static void styleScrollbars(View root, Context c) {
+		if (root == null || c == null) return;
+		if (isScrollable(root)) {
+			applyThinScrollbar(root, c, DIALOG_SCROLLBAR_COLOR, DIALOG_SCROLLBAR_WIDTH_DP);
+			root.setScrollbarFadingEnabled(true);
+		}
+		if (root instanceof ViewGroup) {
+			ViewGroup group = (ViewGroup) root;
+			for (int i = 0; i < group.getChildCount(); i++)
+				styleScrollbars(group.getChildAt(i), c);
+		}
+	}
+
+	/**
+	 * Stop a parent such as a ScrollView from taking over a drag that started
+	 * on a child.  The flag has to reach every ancestor, not just the direct
+	 * parent, or the scrolling container still intercepts the gesture.
+	 */
+	public static void disallowAncestorIntercept(View v, boolean disallow) {
+		if (v == null) return;
+		android.view.ViewParent p = v.getParent();
+		while (p != null) {
+			p.requestDisallowInterceptTouchEvent(disallow);
+			if (!(p instanceof View)) break;
+			p = ((View) p).getParent();
+		}
 	}
 
 	private static boolean isScrollable(View v) {

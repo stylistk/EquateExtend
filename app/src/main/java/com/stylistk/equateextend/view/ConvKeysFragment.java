@@ -313,7 +313,9 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             LinearLayout root = new LinearLayout(getActivity());
             root.setOrientation(LinearLayout.VERTICAL);
             int side = ViewUtils.dpToPx(getActivity(), 36);
-            root.setPadding(side, ViewUtils.dpToPx(getActivity(), 16), side,
+            // No right padding: the list reaches the dialog edge so its
+            // scroll indicator sits there like in every other dialog.
+            root.setPadding(side, ViewUtils.dpToPx(getActivity(), 16), 0,
                     ViewUtils.dpToPx(getActivity(), 20));
 
             TextView header = new TextView(getActivity());
@@ -321,6 +323,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             header.setTextSize(24);
             header.setTypeface(null, android.graphics.Typeface.BOLD);
             header.setTextColor(android.graphics.Color.BLACK);
+            header.setPadding(0, 0, side, 0);
             root.addView(header);
 
             final ListView yearList = new ListView(getActivity());
@@ -330,7 +333,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             yearList.setPadding(0, ViewUtils.dpToPx(getActivity(), 8), 0, 0);
             yearList.setClipToPadding(false);
             ViewUtils.applyThinScrollbar(yearList, getActivity(),
-                    ViewUtils.SEARCH_LINE_COLOR, 1.25f);
+                    ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
             ViewUtils.applyFadeEdges(yearList, getActivity());
 
             final android.widget.BaseAdapter adapter = new android.widget.BaseAdapter() {
@@ -352,7 +355,8 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                         row.setOrientation(LinearLayout.HORIZONTAL);
                         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                         row.setPadding(0, ViewUtils.dpToPx(getActivity(), 8),
-                                0, ViewUtils.dpToPx(getActivity(), 8));
+                                ViewUtils.dpToPx(getActivity(), 36),
+                                ViewUtils.dpToPx(getActivity(), 8));
                         yearText = new TextView(getActivity());
                         yearText.setTextSize(16);
                         yearText.setTextColor(android.graphics.Color.BLACK);
@@ -400,7 +404,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             cancelButton.setTextColor(android.graphics.Color.BLACK);
             cancelButton.setGravity(android.view.Gravity.END);
             cancelButton.setPadding(0, ViewUtils.dpToPx(getActivity(), 12),
-                    ViewUtils.dpToPx(getActivity(), 8), 0);
+                    side, 0);
             cancelButton.setOnClickListener(v -> dialog.dismiss());
             root.addView(cancelButton);
 
@@ -417,11 +421,9 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             });
             dialog.show();
             StyleHelper.applyDialog(dialog);
-            Window window = dialog.getWindow();
-            if (window != null) {
-                int width = getResources().getDisplayMetrics().widthPixels - 2 * side;
-                window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-            }
+            // Same width rule as the other dialogs: screen minus the side
+            // margin, capped so landscape does not stretch it edge to edge.
+            ViewUtils.applyDialogSideMargin(dialog, getActivity(), 36);
             // Open with the active year centered in the list.
             yearList.post(() -> {
                 int offset = Math.max(0, (listHeight - rowHeight) / 2);

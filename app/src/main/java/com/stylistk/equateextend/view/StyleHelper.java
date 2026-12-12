@@ -270,7 +270,11 @@ public final class StyleHelper {
 			header.setBackground(chamfer(a, AMBER, 36));
 
 		View container = a.findViewById(R.id.nav_container);
-		if (container != null) container.setBackgroundColor(panel);
+		// In Edge the body stops at the header's chamfer, so the strip to its
+		// right must stay transparent instead of painting the panel colour
+		// all the way to the drawer's edge.
+		if (container != null)
+			container.setBackgroundColor(edge ? Color.TRANSPARENT : panel);
 
 		View body = a.findViewById(R.id.nav_body);
 		if (body != null) {
