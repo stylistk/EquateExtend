@@ -257,6 +257,7 @@ public class UnitSelectorDialogBuilder {
 
 		mAlertDialog = builder.create();
 		mAlertDialog.show();
+		StyleHelper.applyDialog(mAlertDialog);
 		ViewUtils.applyDialogSideMargin(mAlertDialog, mContext, 24);
 
 		mSearchBox.addTextChangedListener(new TextWatcher() {
@@ -372,6 +373,9 @@ public class UnitSelectorDialogBuilder {
 
 			attachGripDrag(grip, categoryRow, typeKey);
 		}
+		// Rows are created after applyDialog(), so the Edge style has not seen
+		// them yet: walk the rebuilt tree once more to square their checkboxes.
+		StyleHelper.applyTree(mRoot);
 	}
 
 	/**
@@ -529,6 +533,7 @@ public class UnitSelectorDialogBuilder {
 		if (MathFunctions.isMathPageKey(typeKey)) {
 			populateMathRows(typeKey, rows, container);
 			mUnitRows.put(typeKey, rows);
+			StyleHelper.applyTree(container);
 			return;
 		}
 		UnitType unitType = mUnitTypeList.get(typeKey);
@@ -573,6 +578,7 @@ public class UnitSelectorDialogBuilder {
 					(unit.getLongName() + " " + unit.getAbbreviation()).toLowerCase()));
 		}
 		mUnitRows.put(typeKey, rows);
+		StyleHelper.applyTree(container);
 	}
 
 	/**
