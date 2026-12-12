@@ -66,6 +66,7 @@ public class TrigKeysFragment extends Fragment {
 		mModeButton.setVisibility(View.VISIBLE);
 		mModeButton.setOnClickListener(view -> toggleAngleMode());
 		updateModeLabel();
+		StyleHelper.applyTree(v);
 		return v;
 	}
 

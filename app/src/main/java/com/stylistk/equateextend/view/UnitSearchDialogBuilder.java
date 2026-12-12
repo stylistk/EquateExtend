@@ -204,6 +204,7 @@ public class UnitSearchDialogBuilder {
 
 		mAlertDialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
 		mAlertDialog.show();
+		StyleHelper.applyDialog(mAlertDialog);
 		ViewUtils.applyDialogSideMargin(mAlertDialog, context, 24);
 		ViewUtils.capDialogHeight(mAlertDialog, context, 0.65f);
 		// Focus the field right away so the white cursor is visible on tap,

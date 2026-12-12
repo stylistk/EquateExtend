@@ -91,6 +91,9 @@
    <string name="theme_dark">Dark</string>
    <string name="theme_light">Light</string>
    <string name="theme_system">System</string>
+   <string name="choose_style_title">Choose Style:</string>
+   <string name="style_material">Material</string>
+   <string name="style_edge">Edge</string>
    <string name="about">About</string>
    <string name="unit_selector">Unit View</string>
    <string name="find_unit">Find Units</string>

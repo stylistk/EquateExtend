@@ -31,6 +31,9 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 	private boolean mWaitingForExtraLongClick = false;
 	private Drawable mNormalDrawable;
 	private int mPressedColor;
+	private final boolean mEdge;
+	private Drawable mEdgeNormalBg;
+	private int mEdgeNormalText;
 
 	//used to count up holding time
 	private int mHoldInc;
@@ -46,6 +49,7 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 		mPrimaryText = "";
 
 		mNormalDrawable = getBackground();
+		mEdge = StyleHelper.isEdge(context);
 
 		TypedArray ta = context.obtainStyledAttributes(attrs, R.styleable.AnimatedHoldButton, 0, 0);
 		try {
@@ -78,6 +82,10 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 		switch (event.getAction()) {
 			case MotionEvent.ACTION_DOWN:
 				mHoldInc = 0;
+				if (mEdge) {
+					mEdgeNormalBg = getBackground();
+					mEdgeNormalText = getCurrentTextColor();
+				}
 
 				if (mColorHoldHandler != null) return true;
 				mColorHoldHandler = new Handler();
@@ -91,7 +99,12 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 				mLongClickPerformed = false;
 				mWaitingForExtraLongClick = false;
 
-				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN)
+				if (mEdge) {
+					if (getId() == R.id.equals_button && mEdgeNormalBg != null)
+						setBackground(mEdgeNormalBg);
+					else
+						setTextColor(mEdgeNormalText);
+				} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN)
 					setBackground(mNormalDrawable);
 				else setBackgroundDrawable(mNormalDrawable);
 
@@ -154,6 +167,21 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 		 */
 		private void initializeColors() {
 			if (mGradStartCol == null){
+				if (mEdge) {
+					// Edge style: the press is an amber text highlight, and the
+					// equals key flashes the darker amber used by the history
+					// solutions instead of a grey fill.
+					int edgeColor;
+					if (getId() == R.id.equals_button)
+						edgeColor = 0xFFFFDF55;
+					else
+						edgeColor = 0xFFFFBB00;
+					mGradStartCol = edgeColor;
+					mGradEndCol = edgeColor;
+					mAccentColor = edgeColor;
+					mFinalColor = edgeColor;
+					return;
+				}
 				mGradStartCol = mPressedColor;
 				mGradEndCol = ContextCompat.getColor(getContext(),
 						  R.color.op_button_long_press_accent);
@@ -221,6 +249,13 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 	 * rounded corners on press.
 	 */
 	private void setBackgroundColorRounded(int color) {
+		if (mEdge) {
+			if (getId() == R.id.equals_button)
+				setBackground(StyleHelper.chamfer(getContext(), color));
+			else
+				setTextColor(color);
+			return;
+		}
 		GradientDrawable gd = new GradientDrawable();
 		gd.setShape(GradientDrawable.RECTANGLE);
 		gd.setCornerRadius(getResources()

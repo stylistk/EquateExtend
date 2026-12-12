@@ -187,6 +187,7 @@ public class BillSplitDialogBuilder {
 		builder.setNeutralButton("SHARE", null);
 
 		AlertDialog dialog = builder.show();
+		StyleHelper.applyDialog(dialog);
 		Button done = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
 		if (done != null) done.setTextColor(Color.BLACK);
 		mActionButton = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);

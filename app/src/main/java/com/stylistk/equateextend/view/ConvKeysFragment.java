@@ -195,6 +195,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             });
         }
 
+        StyleHelper.applyTree(v);
         return v;
     }
 
@@ -235,6 +236,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
         builder.setNegativeButton(android.R.string.cancel, null);
         AlertDialog alert = builder.create();
         alert.show();
+        StyleHelper.applyDialog(alert);
         if (alert.getListView() != null) alert.getListView().setDividerHeight(0);
         ViewUtils.applyDialogSideMargin(alert, context, 36);
     }
@@ -369,9 +371,12 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                     yearText.setTypeface(null, position == selected[0]
                             ? android.graphics.Typeface.BOLD
                             : android.graphics.Typeface.NORMAL);
+                    boolean edge = StyleHelper.isEdge(getActivity());
                     radio.setImageResource(position == selected[0]
-                            ? R.drawable.ic_radio_checked_black
-                            : R.drawable.ic_radio_unchecked);
+                            ? (edge ? R.drawable.ic_radio_checked_edge
+                                    : R.drawable.ic_radio_checked_black)
+                            : (edge ? R.drawable.ic_radio_unchecked_edge
+                                    : R.drawable.ic_radio_unchecked));
                     return row;
                 }
             };
@@ -411,6 +416,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                 }
             });
             dialog.show();
+            StyleHelper.applyDialog(dialog);
             Window window = dialog.getWindow();
             if (window != null) {
                 int width = getResources().getDisplayMetrics().widthPixels - 2 * side;

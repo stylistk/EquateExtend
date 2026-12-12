@@ -87,6 +87,7 @@ public class FilterDialogBuilder {
 		// show the keyboard by default
 		mAlertDialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
 		mAlertDialog.show();
+		StyleHelper.applyDialog(mAlertDialog);
 	}
 }
 

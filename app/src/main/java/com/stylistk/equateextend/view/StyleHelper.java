@@ -1,0 +1,263 @@
+package com.stylistk.equateextend.view;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.content.res.Resources;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.os.Build;
+import android.preference.PreferenceManager;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.ImageButton;
+import android.widget.RadioButton;
+import android.widget.TextView;
+
+import com.stylistk.equateextend.R;
+
+/**
+ * The "Edge" visual style: every rounded pill becomes a rectangle with a
+ * chamfered bottom-right corner, keypad presses highlight the text instead of
+ * the key background, and checkboxes/radios become hard-edged.
+ *
+ * This sits next to the light/dark theme: it is a separate preference and,
+ * like the theme, takes effect by recreating the activity.
+ */
+public final class StyleHelper {
+
+	public static final String PREF_KEY = "app_style";
+	public static final String MATERIAL = "material";
+	public static final String EDGE = "edge";
+
+	/** Marker for views whose background was already styled on purpose. */
+	private static final Object TAG_KEEP = new Object();
+
+	private static final int AMBER = 0xFFFFBB00;
+	private static final int PRESS_RED = 0xFFFF6666;
+
+	private StyleHelper() {
+	}
+
+	public static String getStyle(Context context) {
+		return PreferenceManager.getDefaultSharedPreferences(context)
+				  .getString(PREF_KEY, MATERIAL);
+	}
+
+	public static void setStyle(Context context, String style) {
+		PreferenceManager.getDefaultSharedPreferences(context)
+				  .edit().putString(PREF_KEY, style).apply();
+	}
+
+	public static boolean isEdge(Context context) {
+		return EDGE.equals(getStyle(context));
+	}
+
+	// ------------------------------------------------------------------
+	// Drawables
+	// ------------------------------------------------------------------
+
+	public static int dp(Context c, int dp) {
+		return Math.round(dp * c.getResources().getDisplayMetrics().density);
+	}
+
+	/** Chamfer that scales with the view and is capped at 36dp. */
+	public static ChamferDrawable chamfer(Context c, int color) {
+		return new ChamferDrawable(color, -1, dp(c, 36));
+	}
+
+	/** Chamfer with an exact size, for dialogs and the drawer header. */
+	public static ChamferDrawable chamfer(Context c, int color, int dp) {
+		return new ChamferDrawable(color, dp(c, dp), dp(c, 36));
+	}
+
+	public static StateListDrawable chamferStates(Context c,
+			  int normal, int pressed) {
+		StateListDrawable s = new StateListDrawable();
+		s.addState(new int[]{android.R.attr.state_pressed}, chamfer(c, pressed));
+		s.addState(new int[]{}, chamfer(c, normal));
+		return s;
+	}
+
+	private static ColorStateList pressedText(int normal) {
+		return new ColorStateList(
+				  new int[][]{ new int[]{android.R.attr.state_pressed}, new int[]{} },
+				  new int[]{ AMBER, normal });
+	}
+
+	// ------------------------------------------------------------------
+	// Activity
+	// ------------------------------------------------------------------
+
+	public static void applyActivity(Activity activity) {
+		if (!isEdge(activity)) return;
+
+		styleKeypad(activity);
+		View content = activity.findViewById(android.R.id.content);
+		if (content != null) applyTree(content);
+		styleDrawer(activity);
+	}
+
+	private static final int[] KEYPAD_IDS = {
+		R.id.clear_button, R.id.percent_button, R.id.divide_button,
+		R.id.multiply_button, R.id.minus_button, R.id.plus_button,
+		R.id.seven_button, R.id.eight_button, R.id.nine_button,
+		R.id.four_button, R.id.five_button, R.id.six_button,
+		R.id.one_button, R.id.two_button, R.id.three_button,
+		R.id.zero_button, R.id.decimal_button,
+		R.id.open_para_button, R.id.close_para_button
+	};
+
+	private static void styleKeypad(Activity a) {
+		for (int id : KEYPAD_IDS) {
+			View v = a.findViewById(id);
+			if (v instanceof TextView) styleTextKey((TextView) v);
+		}
+		View equals = a.findViewById(R.id.equals_button);
+		if (equals instanceof TextView) styleEquals((TextView) equals);
+		View back = a.findViewById(R.id.backspace_button);
+		if (back instanceof ImageButton) styleBackspace((ImageButton) back);
+	}
+
+	/** A keypad key keeps no shape: only its text turns amber when pressed. */
+	private static void styleTextKey(TextView key) {
+		key.setBackground(null);
+		key.setTextColor(pressedText(key.getCurrentTextColor()));
+		key.setTag(TAG_KEEP);
+	}
+
+	private static void styleEquals(TextView equals) {
+		Context c = equals.getContext();
+		boolean light = ThemeHelper.isLight(c);
+		int normalBg = light ? Color.WHITE : Color.BLACK;
+		int pressedBg = 0xFFFFDF55;
+		equals.setBackground(chamferStates(c, normalBg, pressedBg));
+		equals.setTextColor(new ColorStateList(
+				  new int[][]{ new int[]{android.R.attr.state_pressed}, new int[]{} },
+				  new int[]{ Color.BLACK, AMBER }));
+		equals.setTag(TAG_KEEP);
+	}
+
+	private static void styleBackspace(ImageButton back) {
+		back.setBackground(null);
+		back.setImageTintList(new ColorStateList(
+				  new int[][]{ new int[]{android.R.attr.state_pressed}, new int[]{} },
+				  new int[]{ PRESS_RED, 0xFF909090 }));
+		back.setTag(TAG_KEEP);
+	}
+
+	// ------------------------------------------------------------------
+	// Generic tree walk
+	// ------------------------------------------------------------------
+
+	public static void applyTree(View root) {
+		if (root == null || !isEdge(root.getContext())) return;
+		walk(root);
+	}
+
+	private static void walk(View v) {
+		if (v instanceof CheckBox) {
+			((CheckBox) v).setButtonDrawable(R.drawable.checkbox_button_edge);
+		} else if (v instanceof RadioButton) {
+			((RadioButton) v).setButtonDrawable(R.drawable.radio_button_edge);
+			((RadioButton) v).setButtonTintList(null);
+		} else if (v instanceof TextView && v.getTag() != TAG_KEEP) {
+			Drawable bg = v.getBackground();
+			Drawable edge = chamferize(v.getContext(), bg);
+			if (edge != null && edge != bg) v.setBackground(edge);
+		}
+		if (v instanceof ViewGroup) {
+			ViewGroup g = (ViewGroup) v;
+			for (int i = 0; i < g.getChildCount(); i++) walk(g.getChildAt(i));
+		}
+	}
+
+	/**
+	 * Turn a rounded background into its chamfered equivalent, keeping the
+	 * colour of every state.  Flat colours and ripples are left alone.
+	 */
+	private static Drawable chamferize(Context c, Drawable d) {
+		if (d == null) return null;
+		if (d instanceof StateListDrawable) {
+			StateListDrawable s = (StateListDrawable) d;
+			StateListDrawable out = new StateListDrawable();
+			boolean changed = false;
+			for (int i = 0; i < s.getStateCount(); i++) {
+				Drawable child = s.getStateDrawable(i);
+				Drawable edge = chamferize(c, child);
+				if (edge != child) changed = true;
+				out.addState(s.getStateSet(i), edge != null ? edge : child);
+			}
+			return changed ? out : d;
+		}
+		if (d instanceof GradientDrawable && Build.VERSION.SDK_INT >= 24) {
+			GradientDrawable g = (GradientDrawable) d;
+			if (!hasCorners(g)) return d;
+			int color = solidColor(g);
+			if (color == 0) return d;
+			return chamfer(c, color);
+		}
+		if (d instanceof RippleDrawable) {
+			// Keep the ripple: its shape is the touch feedback on menu rows.
+			return d;
+		}
+		return d;
+	}
+
+	private static boolean hasCorners(GradientDrawable g) {
+		if (g.getCornerRadius() > 0) return true;
+		float[] radii = g.getCornerRadii();
+		if (radii != null) for (float r : radii) if (r > 0) return true;
+		return false;
+	}
+
+	private static int solidColor(GradientDrawable g) {
+		ColorStateList cs = g.getColor();
+		if (cs == null) return 0;
+		return cs.getDefaultColor();
+	}
+
+	// ------------------------------------------------------------------
+	// Dialogs and popups
+	// ------------------------------------------------------------------
+
+	/** Chamfer the dialog window itself (36dp) and its contents. */
+	public static void applyDialog(Dialog dialog) {
+		if (dialog == null || !isEdge(dialog.getContext())) return;
+		Window w = dialog.getWindow();
+		if (w == null) return;
+		w.setBackgroundDrawable(chamfer(dialog.getContext(), AMBER, 36));
+		applyTree(w.getDecorView());
+	}
+
+	// ------------------------------------------------------------------
+	// Drawer
+	// ------------------------------------------------------------------
+
+	private static void styleDrawer(Activity a) {
+		View header = a.findViewById(R.id.nav_header);
+		if (header != null)
+			header.setBackground(chamfer(a, AMBER, 36));
+
+		View container = a.findViewById(R.id.nav_container);
+		if (container != null) container.setBackgroundColor(Color.TRANSPARENT);
+
+		View body = a.findViewById(R.id.nav_body);
+		if (body != null) {
+			ViewGroup.LayoutParams lp = body.getLayoutParams();
+			if (lp instanceof ViewGroup.MarginLayoutParams) {
+				((ViewGroup.MarginLayoutParams) lp).rightMargin = dp(a, 36);
+				body.setLayoutParams(lp);
+			}
+			body.setBackgroundColor(ThemeHelper.isLight(a) ? Color.WHITE : Color.BLACK);
+		}
+	}
+}

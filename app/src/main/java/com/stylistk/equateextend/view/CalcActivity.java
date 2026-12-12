@@ -711,7 +711,9 @@ public class CalcActivity extends AppCompatActivity
 						break;
 					case MotionEvent.ACTION_UP:
 						if (mColorHoldHandler == null) return true;
-						setBackgroundRounded(view, ContextCompat.getColor(mAppContext, R.color.op_button_normal));
+						setBackgroundRounded(view, StyleHelper.isEdge(mAppContext)
+								  ? 0xFF909090
+								  : ContextCompat.getColor(mAppContext, R.color.op_button_normal));
 
 						mColorHoldHandler.removeCallbacks(mBackspaceColor);
 						mColorHoldHandler = null;
@@ -720,6 +722,8 @@ public class CalcActivity extends AppCompatActivity
 				return false;
 			}
 		});
+
+		StyleHelper.applyActivity(this);
 
 		showWhatsNewDialog();
 
@@ -976,6 +980,7 @@ public class CalcActivity extends AppCompatActivity
 
 			AlertDialog whatsNewDialog = builder.create();
 			whatsNewDialog.show();
+			StyleHelper.applyDialog(whatsNewDialog);
 			ViewUtils.applyDialogSideMargin(whatsNewDialog, this, 36);
 
 			SharedPreferences.Editor editor = sharedPref.edit();
@@ -1282,6 +1287,7 @@ public class CalcActivity extends AppCompatActivity
 
 					AlertDialog aboutDialog = aboutBuilder.create();
 					aboutDialog.show();
+					StyleHelper.applyDialog(aboutDialog);
 					ViewUtils.applyDialogSideMargin(aboutDialog, mAppContext, 36);
 					TextView aboutMessage = aboutDialog.findViewById(android.R.id.message);
 					if (aboutMessage != null) {
@@ -1349,6 +1355,50 @@ public class CalcActivity extends AppCompatActivity
 		}
 		container.addView(group);
 
+		// Visual style: Material (rounded) or Edge (chamfered).  Picking one
+		// recreates the activity so the whole UI redraws, then this dialog is
+		// reopened with the new style already applied.
+		TextView styleHeader = new TextView(ctx);
+		styleHeader.setText(R.string.choose_style_title);
+		styleHeader.setTextColor(Color.BLACK);
+		styleHeader.setTypeface(null, Typeface.BOLD);
+		styleHeader.setTextSize(18);
+		styleHeader.setPadding(0, ViewUtils.dpToPx(ctx, 14), 0, rowPad);
+		container.addView(styleHeader);
+
+		RadioGroup styleGroup = new RadioGroup(ctx);
+		styleGroup.setOrientation(RadioGroup.VERTICAL);
+		String currentStyle = StyleHelper.getStyle(ctx);
+		String[][] styles = {
+				  {StyleHelper.MATERIAL, ctx.getString(R.string.style_material)},
+				  {StyleHelper.EDGE, ctx.getString(R.string.style_edge)}
+		};
+		int styleId = 0x2000;
+		for (String[] style : styles) {
+			final String value = style[0];
+			RadioButton radio = new RadioButton(ctx);
+			radio.setId(styleId++);
+			radio.setText(style[1]);
+			radio.setTextColor(Color.BLACK);
+			radio.setTextSize(18);
+			radio.setPadding(0, rowPad, 0, rowPad);
+			radio.setLayoutParams(new RadioGroup.LayoutParams(
+					  RadioGroup.LayoutParams.MATCH_PARENT,
+					  RadioGroup.LayoutParams.WRAP_CONTENT));
+			radio.setChecked(value.equals(currentStyle));
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+				radio.setButtonTintList(ColorStateList.valueOf(Color.BLACK));
+			}
+			radio.setOnClickListener(v -> {
+				if (value.equals(StyleHelper.getStyle(ctx))) return;
+				StyleHelper.setStyle(ctx, value);
+				sReopenThemeDialog = true;
+				((android.app.Activity) ctx).recreate();
+			});
+			styleGroup.addView(radio);
+		}
+		container.addView(styleGroup);
+
 		AlertDialog.Builder builder = new AlertDialog.Builder(ctx, R.style.AppTheme_Dialog);
 		builder.setCustomTitle(ViewUtils.createDialogHeader(ctx,
 				  ctx.getString(R.string.choose_theme_title)));
@@ -1357,6 +1407,7 @@ public class CalcActivity extends AppCompatActivity
 		AlertDialog dialog = builder.create();
 		dialog.show();
 		ViewUtils.applyDialogSideMargin(dialog, ctx, 36);
+		StyleHelper.applyDialog(dialog);
 	}
 
 	@Override
@@ -1422,6 +1473,11 @@ public class CalcActivity extends AppCompatActivity
 	public enum UnitVisibility {VISIBLE, HIDDEN, TOGGLE}
 
 	private void setBackgroundRounded(View view, int color) {
+		// Edge style: the backspace key has no shape, its icon changes colour.
+		if (StyleHelper.isEdge(this) && view instanceof ImageButton) {
+			((ImageButton) view).setImageTintList(ColorStateList.valueOf(color));
+			return;
+		}
 		GradientDrawable gd = new GradientDrawable();
 		gd.setShape(GradientDrawable.RECTANGLE);
 		gd.setCornerRadius(getResources().getDimensionPixelSize(R.dimen.button_radius));

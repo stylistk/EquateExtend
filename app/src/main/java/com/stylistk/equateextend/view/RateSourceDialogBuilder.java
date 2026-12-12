@@ -173,6 +173,7 @@ public class RateSourceDialogBuilder {
         });
         builder.setNegativeButton(android.R.string.cancel, null);
         AlertDialog alertDialog = builder.show();
+        StyleHelper.applyDialog(alertDialog);
         Button okButton = alertDialog.getButton(AlertDialog.BUTTON_POSITIVE);
         Button cancelButton = alertDialog.getButton(AlertDialog.BUTTON_NEGATIVE);
         if (okButton != null) okButton.setTextColor(Color.BLACK);

@@ -201,10 +201,18 @@ public class ViewUtils {
 
 		ScrollView scroller = new ScrollView(c);
 		scroller.addView(list);
-		android.graphics.drawable.GradientDrawable bg =
-				new android.graphics.drawable.GradientDrawable();
-		bg.setColor(light ? Color.WHITE : Color.BLACK);
-		bg.setCornerRadius(dpToPx(c, 20));
+		int popupColor = light ? Color.WHITE : Color.BLACK;
+		android.graphics.drawable.Drawable bg;
+		if (StyleHelper.isEdge(c)) {
+			// Edge style: a chamfered card instead of the rounded one.
+			bg = StyleHelper.chamfer(c, popupColor, 12);
+		} else {
+			android.graphics.drawable.GradientDrawable gd =
+					new android.graphics.drawable.GradientDrawable();
+			gd.setColor(popupColor);
+			gd.setCornerRadius(dpToPx(c, 20));
+			bg = gd;
+		}
 		// The rounded shape lives on a card that clips its children, so the
 		// scroll indicator is cut to the shape instead of drawing over the
 		// rounded corners.
@@ -577,12 +585,17 @@ public class ViewUtils {
 		tv.setText(text);
 		tv.setTextColor(Color.BLACK);
 		tv.setTextSize(14);
-		android.graphics.drawable.GradientDrawable toastBg =
-				new android.graphics.drawable.GradientDrawable();
-		toastBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-		toastBg.setColor(Color.parseColor("#FFBB00"));
-		toastBg.setCornerRadius(dpToPx(activity, 100));
-		tv.setBackground(toastBg);
+		if (StyleHelper.isEdge(activity)) {
+			// Edge style: same chamfered rectangle as the rest of the UI.
+			tv.setBackground(StyleHelper.chamfer(activity, Color.parseColor("#FFBB00")));
+		} else {
+			android.graphics.drawable.GradientDrawable toastBg =
+					new android.graphics.drawable.GradientDrawable();
+			toastBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+			toastBg.setColor(Color.parseColor("#FFBB00"));
+			toastBg.setCornerRadius(dpToPx(activity, 100));
+			tv.setBackground(toastBg);
+		}
 		int padH = dpToPx(activity, 16);
 		int padV = dpToPx(activity, 10);
 		tv.setPadding(padH, padV, padH, padV);

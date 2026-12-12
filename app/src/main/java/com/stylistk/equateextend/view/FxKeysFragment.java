@@ -54,6 +54,7 @@ public class FxKeysFragment extends Fragment {
 
 		loadOrder();
 		bindButtons();
+		StyleHelper.applyTree(v);
 		return v;
 	}
 
@@ -133,7 +134,7 @@ public class FxKeysFragment extends Fragment {
 		for (int i = 0; i < catalog.size(); i++)
 			labels[i] = catalog.get(i).label + "  " + catalog.get(i).name;
 
-		new AlertDialog.Builder(getActivity(), R.style.AppTheme_Dialog)
+		AlertDialog swap = new AlertDialog.Builder(getActivity(), R.style.AppTheme_Dialog)
 				  .setTitle(mOrder.get(pos).name)
 				  .setItems(labels, (dialog, which) -> {
 					  MathFunctions.Fn chosen = catalog.get(which);
@@ -149,6 +150,7 @@ public class FxKeysFragment extends Fragment {
 					  }
 				  })
 				  .show();
+		StyleHelper.applyDialog(swap);
 	}
 
 	/** Overflow picker: use any function that did not fit on the page. */
@@ -159,9 +161,10 @@ public class FxKeysFragment extends Fragment {
 		for (int i = 0; i < hidden.size(); i++)
 			labels[i] = hidden.get(i).label + "  " + hidden.get(i).name;
 
-		new AlertDialog.Builder(getActivity(), R.style.AppTheme_Dialog)
+		AlertDialog more = new AlertDialog.Builder(getActivity(), R.style.AppTheme_Dialog)
 				  .setTitle(R.string.more_button)
 				  .setItems(labels, (dialog, which) -> useFunction(hidden.get(which)))
 				  .show();
+		StyleHelper.applyDialog(more);
 	}
 }
