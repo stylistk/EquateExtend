@@ -2,11 +2,13 @@ package com.stylistk.equateextend.view;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 
 /**
  * A rectangle with the bottom-right corner cut off at 45 degrees.
@@ -16,6 +18,10 @@ import android.graphics.drawable.Drawable;
  * header use 32dp); otherwise the cut scales with the drawable's smaller
  * side and is capped, so a keypad key gets a small cut and a dialog a large
  * one from the same code.
+ *
+ * The shape is convex, so it also reports a real {@link Outline}: elevation
+ * shadows then follow the chamfer instead of being dropped (a custom
+ * drawable with no outline casts no shadow).
  */
 public class ChamferDrawable extends Drawable {
 
@@ -27,11 +33,6 @@ public class ChamferDrawable extends Drawable {
 	private int mMaxChamfer;
 	private float mFraction = 0.28f;
 	private int mAlpha = 255;
-	/** Soft edge drawn around the shape, in pixels (0 = no shadow). */
-	private int mShadowPx = 0;
-	private int mShadowColor = 0x66000000;
-	private final Paint mShadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-	private final Path mShadowPath = new Path();
 
 	public ChamferDrawable(int color) {
 		mColor = color;
@@ -49,21 +50,6 @@ public class ChamferDrawable extends Drawable {
 	public void setColor(int color) {
 		mColor = color;
 		mPaint.setColor(color);
-		mShadowPaint.setColor(color);
-		invalidateSelf();
-	}
-
-	/**
-	 * Draw a soft shadow around the shape, inside its bounds.  The shadow needs
-	 * a software layer on the view, so the caller turns that on.
-	 */
-	public void setShadow(int shadowPx, int color) {
-		mShadowPx = shadowPx;
-		mShadowColor = color;
-		mShadowPaint.setColor(mColor);
-		mShadowPaint.setShadowLayer(shadowPx, 0, shadowPx / 2f, color);
-		mPath.reset();
-		if (!getBounds().isEmpty()) rebuildPath(getBounds());
 		invalidateSelf();
 	}
 
@@ -76,12 +62,7 @@ public class ChamferDrawable extends Drawable {
 		rebuildPath(bounds);
 	}
 
-	private void rebuildPath(Rect bounds) {
-		// Leave room for the shadow inside the drawable bounds.
-		Rect b = mShadowPx > 0
-				  ? new Rect(bounds.left + mShadowPx, bounds.top + mShadowPx,
-							 bounds.right - mShadowPx, bounds.bottom - mShadowPx)
-				  : bounds;
+	private void rebuildPath(Rect b) {
 		float chamfer = mFixedChamfer >= 0
 				  ? mFixedChamfer
 				  : Math.min(mMaxChamfer > 0 ? mMaxChamfer : Integer.MAX_VALUE,
@@ -101,10 +82,26 @@ public class ChamferDrawable extends Drawable {
 		Rect b = getBounds();
 		if (b.isEmpty()) return;
 		if (mPath.isEmpty()) rebuildPath(b);
-		int save = canvas.save();
-		canvas.clipRect(b);
-		canvas.drawPath(mPath, mShadowPx > 0 ? mShadowPaint : mPaint);
-		canvas.restoreToCount(save);
+		canvas.drawPath(mPath, mPaint);
+	}
+
+	@Override
+	public void getOutline(Outline outline) {
+		Rect b = getBounds();
+		if (b.isEmpty()) return;
+		if (mPath.isEmpty()) rebuildPath(b);
+		// setConvexPath is API 30+; older devices fall back to the bounding
+		// rectangle, so the shadow is square there but still present.
+		if (Build.VERSION.SDK_INT >= 30) {
+			try {
+				outline.setConvexPath(mPath);
+			} catch (IllegalArgumentException notConvex) {
+				outline.setRect(b);
+			}
+		} else {
+			outline.setRect(b);
+		}
+		outline.setAlpha(getAlpha() / 255f);
 	}
 
 	@Override

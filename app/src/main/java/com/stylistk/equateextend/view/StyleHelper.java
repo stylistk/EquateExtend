@@ -4,11 +4,13 @@ import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
@@ -98,11 +100,11 @@ public final class StyleHelper {
 	// ------------------------------------------------------------------
 
 	public static void applyActivity(Activity activity) {
-		if (!isEdge(activity)) return;
-
-		styleKeypad(activity);
-		View content = activity.findViewById(android.R.id.content);
-		if (content != null) applyTree(content);
+		if (isEdge(activity)) {
+			styleKeypad(activity);
+			View content = activity.findViewById(android.R.id.content);
+			if (content != null) applyTree(content);
+		}
 		styleDrawer(activity);
 	}
 
@@ -138,7 +140,8 @@ public final class StyleHelper {
 		Context c = equals.getContext();
 		boolean light = ThemeHelper.isLight(c);
 		int normalBg = light ? Color.WHITE : Color.BLACK;
-		int pressedBg = 0xFFB99900;
+		// Light themes flash a bright amber, dark themes the deeper one.
+		int pressedBg = light ? 0xFFFFDF55 : 0xFFB99900;
 		equals.setBackground(chamferStates(c, normalBg, pressedBg));
 		equals.setTextColor(new ColorStateList(
 				  new int[][]{ new int[]{android.R.attr.state_pressed}, new int[]{} },
@@ -173,7 +176,13 @@ public final class StyleHelper {
 		} else if (v instanceof TextView && v.getTag() != TAG_KEEP) {
 			Drawable bg = v.getBackground();
 			Drawable edge = chamferize(v.getContext(), bg);
-			if (edge != null && edge != bg) v.setBackground(edge);
+			if (edge != null && edge != bg) {
+				// Unit keys sit 2dp inside their cell so the chamfered square
+				// keeps a little air around it, like the round key did.
+				if (v instanceof ConvertButton)
+					edge = new InsetDrawable(edge, dp(v.getContext(), 2));
+				v.setBackground(edge);
+			}
 		}
 		if (v instanceof ViewGroup) {
 			ViewGroup g = (ViewGroup) v;
@@ -231,17 +240,19 @@ public final class StyleHelper {
 	// Dialogs and popups
 	// ------------------------------------------------------------------
 
-	/** Chamfer the dialog window itself (32dp) and its contents. */
+	/**
+	 * Give the dialog a drop shadow in every theme and style.  A real window
+	 * elevation lets the system draw the shadow outside the window bounds, so
+	 * it fades out smoothly instead of being cut off at the shape's edge.
+	 * In Edge the window itself is also chamfered (32dp).
+	 */
 	public static void applyDialog(Dialog dialog) {
-		if (dialog == null || !isEdge(dialog.getContext())) return;
+		if (dialog == null) return;
 		Window w = dialog.getWindow();
 		if (w == null) return;
-		ChamferDrawable bg = chamfer(dialog.getContext(), AMBER, 32);
-		// The dialog theme turns the window shadow off, so draw one inside the
-		// window bounds.  setShadowLayer needs a software layer.
-		bg.setShadow(dp(dialog.getContext(), 8), 0x66000000);
-		w.getDecorView().setLayerType(View.LAYER_TYPE_SOFTWARE, null);
-		w.setBackgroundDrawable(bg);
+		w.setElevation(dp(dialog.getContext(), 10));
+		if (!isEdge(dialog.getContext())) return;
+		w.setBackgroundDrawable(chamfer(dialog.getContext(), AMBER, 32));
 		applyTree(w.getDecorView());
 	}
 
@@ -250,21 +261,56 @@ public final class StyleHelper {
 	// ------------------------------------------------------------------
 
 	private static void styleDrawer(Activity a) {
+		boolean edge = isEdge(a);
+		boolean light = ThemeHelper.isLight(a);
+		int panel = light ? Color.WHITE : Color.BLACK;
+
 		View header = a.findViewById(R.id.nav_header);
-		if (header != null)
+		if (header != null && edge)
 			header.setBackground(chamfer(a, AMBER, 36));
 
 		View container = a.findViewById(R.id.nav_container);
-		if (container != null) container.setBackgroundColor(Color.TRANSPARENT);
+		if (container != null) container.setBackgroundColor(panel);
 
 		View body = a.findViewById(R.id.nav_body);
 		if (body != null) {
-			ViewGroup.LayoutParams lp = body.getLayoutParams();
-			if (lp instanceof ViewGroup.MarginLayoutParams) {
-				((ViewGroup.MarginLayoutParams) lp).rightMargin = dp(a, 36);
-				body.setLayoutParams(lp);
+			if (edge) {
+				ViewGroup.LayoutParams lp = body.getLayoutParams();
+				if (lp instanceof ViewGroup.MarginLayoutParams) {
+					((ViewGroup.MarginLayoutParams) lp).rightMargin = dp(a, 36);
+					body.setLayoutParams(lp);
+				}
 			}
-			body.setBackgroundColor(ThemeHelper.isLight(a) ? Color.WHITE : Color.BLACK);
+			body.setBackgroundColor(panel);
+		}
+
+		shrinkHeaderForLandscape(a, header);
+	}
+
+	/**
+	 * In landscape the drawer is short, and the brand block alone can eat most
+	 * of it.  Scale the mark and name down so they stay visible but leave room
+	 * for the utilities and settings lists.
+	 */
+	private static void shrinkHeaderForLandscape(Activity a, View header) {
+		if (a.getResources().getConfiguration().orientation
+				  != Configuration.ORIENTATION_LANDSCAPE) return;
+		if (header != null)
+			header.setPadding(header.getPaddingLeft(), dp(a, 8),
+					  header.getPaddingRight(), dp(a, 8));
+		TextView symbol = a.findViewById(R.id.nav_header_symbol);
+		if (symbol != null) {
+			symbol.setTextSize(42);
+			ViewGroup.LayoutParams lp = symbol.getLayoutParams();
+			if (lp instanceof ViewGroup.MarginLayoutParams)
+				((ViewGroup.MarginLayoutParams) lp).topMargin = dp(a, 4);
+		}
+		TextView name = a.findViewById(R.id.nav_header_name);
+		if (name != null) {
+			name.setTextSize(16);
+			ViewGroup.LayoutParams lp = name.getLayoutParams();
+			if (lp instanceof ViewGroup.MarginLayoutParams)
+				((ViewGroup.MarginLayoutParams) lp).topMargin = -dp(a, 12);
 		}
 	}
 }

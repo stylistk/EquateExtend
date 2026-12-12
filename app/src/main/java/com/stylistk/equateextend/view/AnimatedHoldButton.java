@@ -167,15 +167,20 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 		 */
 		private void initializeColors() {
 			if (mGradStartCol == null){
+				// The equals key flashes amber in every style: bright in the
+				// light themes, the deeper amber in the dark ones.
+				if (getId() == R.id.equals_button) {
+					int equalsColor = ThemeHelper.isLight(getContext())
+							  ? 0xFFFFDF55 : 0xFFB99900;
+					mGradStartCol = equalsColor;
+					mGradEndCol = equalsColor;
+					mAccentColor = equalsColor;
+					mFinalColor = equalsColor;
+					return;
+				}
 				if (mEdge) {
-					// Edge style: the press is an amber text highlight, and the
-					// equals key flashes the darker amber used by the history
-					// solutions instead of a grey fill.
-					int edgeColor;
-					if (getId() == R.id.equals_button)
-						edgeColor = 0xFFB99900;
-					else
-						edgeColor = 0xFFFFBB00;
+					// Edge style: the press is an amber text highlight.
+					int edgeColor = 0xFFFFBB00;
 					mGradStartCol = edgeColor;
 					mGradEndCol = edgeColor;
 					mAccentColor = edgeColor;

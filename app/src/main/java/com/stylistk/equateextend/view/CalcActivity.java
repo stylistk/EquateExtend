@@ -397,7 +397,9 @@ public class CalcActivity extends AppCompatActivity
 		if (contentRoot != null) {
 			ViewCompat.setOnApplyWindowInsetsListener(contentRoot, (v, insets) -> {
 				Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-				v.setPadding(0, bars.top, 0, bars.bottom);
+				// Left/right matter in landscape: with button navigation the
+				// bar sits on one side, so keep the content clear of it.
+				v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
 				return WindowInsetsCompat.CONSUMED;
 			});
 		}
@@ -1304,13 +1306,13 @@ public class CalcActivity extends AppCompatActivity
 	/**
 	 * Theming chooser: the same amber dialog style as the unit overflow list,
 	 * with radio buttons for the color theme (System / Light / Dark) and the
-	 * visual style (Material / Edge).  Choices stay pending until OK; Cancel
-	 * leaves everything as it was.
+	 * visual style (Material / Edge).  Every choice applies at once, so the UI
+	 * behind the dialog redraws live; OK simply closes it.
 	 */
 	private void showThemeDialog() {
 		final Context ctx = mAppContext;
-		final String[] pendingTheme = {ThemeHelper.getTheme(ctx)};
-		final String[] pendingStyle = {StyleHelper.getStyle(ctx)};
+		final String currentTheme = ThemeHelper.getTheme(ctx);
+		final String currentStyle = StyleHelper.getStyle(ctx);
 
 		LinearLayout container = new LinearLayout(ctx);
 		container.setOrientation(LinearLayout.VERTICAL);
@@ -1350,11 +1352,12 @@ public class CalcActivity extends AppCompatActivity
 			radio.setLayoutParams(new RadioGroup.LayoutParams(
 					  RadioGroup.LayoutParams.MATCH_PARENT,
 					  RadioGroup.LayoutParams.WRAP_CONTENT));
-			radio.setChecked(value.equals(pendingTheme[0]));
+			radio.setChecked(value.equals(currentTheme));
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 				radio.setButtonTintList(ColorStateList.valueOf(Color.BLACK));
 			}
-			radio.setOnClickListener(v -> pendingTheme[0] = value);
+			radio.setOnClickListener(v ->
+					  applyVisualChoice(value, StyleHelper.getStyle(ctx)));
 			group.addView(radio);
 		}
 		container.addView(group);
@@ -1386,11 +1389,12 @@ public class CalcActivity extends AppCompatActivity
 			radio.setLayoutParams(new RadioGroup.LayoutParams(
 					  RadioGroup.LayoutParams.MATCH_PARENT,
 					  RadioGroup.LayoutParams.WRAP_CONTENT));
-			radio.setChecked(value.equals(pendingStyle[0]));
+			radio.setChecked(value.equals(currentStyle));
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
 				radio.setButtonTintList(ColorStateList.valueOf(Color.BLACK));
 			}
-			radio.setOnClickListener(v -> pendingStyle[0] = value);
+			radio.setOnClickListener(v ->
+					  applyVisualChoice(ThemeHelper.getTheme(ctx), value));
 			styleGroup.addView(radio);
 		}
 		container.addView(styleGroup);
@@ -1399,23 +1403,28 @@ public class CalcActivity extends AppCompatActivity
 		builder.setCustomTitle(ViewUtils.createDialogHeader(ctx,
 				  ctx.getString(R.string.theming_title)));
 		builder.setView(container);
-		builder.setPositiveButton(android.R.string.ok, (dialog, which) -> {
-			boolean themeChanged = !pendingTheme[0].equals(ThemeHelper.getTheme(ctx));
-			boolean styleChanged = !pendingStyle[0].equals(StyleHelper.getStyle(ctx));
-			if (!themeChanged && !styleChanged) return;
-			ThemeHelper.setTheme(ctx, pendingTheme[0]);
-			StyleHelper.setStyle(ctx, pendingStyle[0]);
-			sReopenThemeDialog = false;
-			// The night-mode switch recreates the activity itself; otherwise
-			// recreate once for the style change.
-			if (!ThemeHelper.applyNightMode(ctx))
-				((android.app.Activity) ctx).recreate();
-		});
-		builder.setNegativeButton(android.R.string.cancel, null);
+		builder.setPositiveButton(android.R.string.ok, null);
 		AlertDialog dialog = builder.create();
 		dialog.show();
 		ViewUtils.applyDialogSideMargin(dialog, ctx, 36);
 		StyleHelper.applyDialog(dialog);
+	}
+
+	/**
+	 * Store a theme/style choice and reload the UI so it shows immediately.
+	 * The theming dialog reopens after the reload, so it looks like it never
+	 * closed while the change previews behind it.
+	 */
+	private void applyVisualChoice(String theme, String style) {
+		boolean themeChanged = !theme.equals(ThemeHelper.getTheme(this));
+		boolean styleChanged = !style.equals(StyleHelper.getStyle(this));
+		if (!themeChanged && !styleChanged) return;
+		ThemeHelper.setTheme(this, theme);
+		StyleHelper.setStyle(this, style);
+		sReopenThemeDialog = true;
+		// The night-mode switch recreates the activity itself; without a mode
+		// change (Light vs Follow-system in the daytime) recreate by hand.
+		if (!ThemeHelper.applyNightMode(this)) recreate();
 	}
 
 	@Override
