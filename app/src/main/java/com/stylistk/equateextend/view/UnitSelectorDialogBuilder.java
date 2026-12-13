@@ -177,7 +177,9 @@ public class UnitSelectorDialogBuilder {
 
 		LinearLayout outer = new LinearLayout(mContext);
 		outer.setOrientation(LinearLayout.VERTICAL);
-		outer.setPadding(dp(16), dp(24), dp(16), dp(24));
+		// No right padding: the scrolling list reaches the dialog edge so its
+		// indicator sits there.  The list content keeps its own right inset.
+		outer.setPadding(dp(16), dp(24), 0, dp(24));
 
 		// Search row: magnifier + live search field + select/deselect toggle
 		LinearLayout searchRow = new LinearLayout(mContext);
@@ -221,6 +223,9 @@ public class UnitSelectorDialogBuilder {
 		scrollView.setScrollbarFadingEnabled(true);
 		mRoot = new LinearLayout(mContext);
 		mRoot.setOrientation(LinearLayout.VERTICAL);
+		// The 16dp right inset the rows used to get from the outer layout
+		// now lives here, so the indicator can reach the dialog edge.
+		mRoot.setPadding(0, 0, dp(16), 0);
 		scrollView.addView(mRoot);
 		outer.addView(scrollView);
 

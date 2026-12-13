@@ -193,16 +193,7 @@ public class ViewUtils {
 			// scroll, it would take the drag and scroll the pinned search row
 			// away.  Trim the list by exactly that overflow so it cannot.
 			ScrollView outer = findAncestorScroll(scroller);
-			if (outer != null && outer.getChildCount() > 0) {
-				outer.post(() -> {
-					int overflow = outer.getChildAt(0).getHeight() - outer.getHeight();
-					if (overflow <= 0) return;
-					ViewGroup.LayoutParams olp = scroller.getLayoutParams();
-					int floor = dpToPx(c, 120);
-					olp.height = Math.max(floor, olp.height - overflow);
-					scroller.setLayoutParams(olp);
-				});
-			}
+			if (outer != null) trimOverflow(scroller, outer, dpToPx(c, 120), 3);
 		});
 	}
 
@@ -288,6 +279,9 @@ public class ViewUtils {
 			root.setVerticalFadingEdgeEnabled(false);
 			root.setHorizontalFadingEdgeEnabled(false);
 			root.setHorizontalScrollBarEnabled(false);
+			// The overscroll glow is tinted amber and reads as a yellow line
+			// at the top or bottom while dragging past the end.
+			root.setOverScrollMode(View.OVER_SCROLL_NEVER);
 			applyThinScrollbar(root, c, DIALOG_SCROLLBAR_COLOR, DIALOG_SCROLLBAR_WIDTH_DP);
 			root.setScrollbarFadingEnabled(true);
 			// Same recipe that removed the odd line in the historical USD
@@ -321,6 +315,27 @@ public class ViewUtils {
 			if (!(p instanceof View)) break;
 			p = ((View) p).getParent();
 		}
+	}
+
+	/**
+	 * Shrink the list by exactly the amount a wrapping ScrollView can still
+	 * scroll, retrying while the layout settles, so a drag always reaches the
+	 * list instead of scrolling the pinned search row away.
+	 */
+	private static void trimOverflow(final View scroller, final ScrollView outer,
+	                                 final int floor, final int attempts) {
+		outer.post(() -> {
+			if (attempts <= 0 || outer.getChildCount() == 0) return;
+			int overflow = outer.getChildAt(0).getHeight() - outer.getHeight();
+			if (overflow <= 0) return;
+			ViewGroup.LayoutParams lp = scroller.getLayoutParams();
+			if (lp == null) return;
+			int next = Math.max(floor, lp.height - overflow);
+			if (next == lp.height) return;
+			lp.height = next;
+			scroller.setLayoutParams(lp);
+			trimOverflow(scroller, outer, floor, attempts - 1);
+		});
 	}
 
 	/** Nearest ScrollView above a view, if any. */
