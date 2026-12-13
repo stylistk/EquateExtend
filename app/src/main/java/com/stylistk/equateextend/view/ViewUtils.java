@@ -214,6 +214,62 @@ public class ViewUtils {
 	public static final int MAX_DIALOG_WIDTH_DP = 420;
 
 	/**
+	 * Tallest a scrolling list inside a dialog should get.  Leaves room for
+	 * the title, search row and buttons on a short landscape screen, where a
+	 * fraction of the screen alone would still be nearly everything.
+	 */
+	public static int dialogListMaxHeight(Context c) {
+		DisplayMetrics dm = c.getResources().getDisplayMetrics();
+		return Math.min((int) (dm.heightPixels * 0.55f),
+				  dm.heightPixels - dpToPx(c, 360));
+	}
+
+	/**
+	 * Bound a scrolling view's height to its content, capped for the screen,
+	 * so it scrolls itself instead of being stretched by (or stretching) a
+	 * wrapping parent.  Call once the rows are in.
+	 */
+	public static void capScrollableHeight(final View scroller, final float maxFraction) {
+		if (scroller == null) return;
+		scroller.post(() -> {
+			Context c = scroller.getContext();
+			DisplayMetrics dm = c.getResources().getDisplayMetrics();
+			int maxH = Math.min((int) (dm.heightPixels * maxFraction), dialogListMaxHeight(c));
+			int h;
+			if (scroller instanceof android.widget.ListView
+					  && ((android.widget.ListView) scroller).getAdapter() != null) {
+				// Measuring a ListView only accounts for the children it has
+				// attached so far, which underestimates a long list.  Count
+				// the rows instead.
+				android.widget.ListView list = (android.widget.ListView) scroller;
+				int count = list.getAdapter().getCount();
+				int rowH = list.getChildCount() > 0 ? list.getChildAt(0).getHeight() : 0;
+				if (rowH <= 0 && count > 0) {
+					View sample = list.getAdapter().getView(0, null, list);
+					int width = list.getWidth() > 0 ? list.getWidth() : dm.widthPixels;
+					sample.measure(
+							  View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+							  View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+					rowH = sample.getMeasuredHeight();
+				}
+				h = Math.min(count * Math.max(rowH, 1), maxH);
+			} else {
+				int width = scroller.getWidth();
+				if (width <= 0) width = dm.widthPixels;
+				scroller.measure(
+						  View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
+						  View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST));
+				h = Math.min(scroller.getMeasuredHeight(), maxH);
+			}
+			ViewGroup.LayoutParams lp = scroller.getLayoutParams();
+			if (lp != null && lp.height != h) {
+				lp.height = h;
+				scroller.setLayoutParams(lp);
+			}
+		});
+	}
+
+	/**
 	 * Keep a dialog inside the screen and make its contents scroll when they
 	 * do not fit.  The custom content is wrapped in a ScrollView (unless it
 	 * already scrolls), and the window height is capped at the screen.  Call
@@ -362,10 +418,14 @@ public class ViewUtils {
 					View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.AT_MOST),
 					View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST));
 			int measured = decor.getMeasuredHeight();
-			int height = measured > 0 ? Math.min(measured, maxH) : maxH;
-			android.view.WindowManager.LayoutParams lp = w.getAttributes();
-			lp.height = height;
-			w.setAttributes(lp);
+			// Only cap, never freeze: setting an explicit height even when the
+			// content is shorter stopped a list from growing later (the
+			// currency dialog stayed a few rows tall).
+			if (measured > maxH) {
+				android.view.WindowManager.LayoutParams lp = w.getAttributes();
+				lp.height = maxH;
+				w.setAttributes(lp);
+			}
 		});
 	}
 
@@ -661,9 +721,11 @@ public class ViewUtils {
 					.heightPixels * maxFraction);
 			// Leave room for the title, the button bar and the window margins,
 			// otherwise the dialog is taller than the screen in landscape and
-			// its last rows are cut off.
-			maxH = Math.min(maxH, scroll.getResources().getDisplayMetrics().heightPixels
-					  - dpToPx(scroll.getContext(), 240));
+			// its last rows are cut off.  A fixed 240dp reserve eats most of a
+			// landscape screen, so never reserve more than a third of it.
+			int screenH = scroll.getResources().getDisplayMetrics().heightPixels;
+			maxH = Math.min(maxH, screenH
+					  - Math.min(dpToPx(scroll.getContext(), 240), screenH / 3));
 			int contentH = inner.getHeight()
 					+ scroll.getPaddingTop() + scroll.getPaddingBottom();
 			int height = Math.min(contentH, maxH);

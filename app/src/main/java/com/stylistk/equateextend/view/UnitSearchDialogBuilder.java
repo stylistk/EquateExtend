@@ -152,7 +152,10 @@ public class UnitSearchDialogBuilder {
 		LinearLayout layout = new LinearLayout(context);
 		layout.setOrientation(LinearLayout.VERTICAL);
 		int pad = ViewUtils.dpToPx(context, 24);
-		layout.setPadding(pad, pad, pad, pad);
+		// The list reaches the dialog edge so its scroll indicator does too;
+		// the search row keeps the horizontal padding for itself.
+		layout.setPadding(0, pad, 0, pad);
+		searchRow.setPadding(pad, 0, pad, 0);
 		layout.addView(searchRow);
 		layout.addView(listView);
 		builder.setView(layout);
@@ -208,6 +211,9 @@ public class UnitSearchDialogBuilder {
 		StyleHelper.applyDialog(mAlertDialog);
 		ViewUtils.applyDialogSideMargin(mAlertDialog, context, 24);
 		ViewUtils.capDialogHeight(mAlertDialog, context, 0.65f);
+		// Let the list itself scroll inside a bounded height: a wrapping
+		// ScrollView would swallow the drags and scroll the search row away.
+		ViewUtils.capScrollableHeight(listView, 0.55f);
 		// Focus the field right away so the white cursor is visible on tap,
 		// before any text has been typed.
 		filterEditText.requestFocus();

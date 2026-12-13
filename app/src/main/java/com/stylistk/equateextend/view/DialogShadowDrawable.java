@@ -36,7 +36,7 @@ public class DialogShadowDrawable extends Drawable {
 	private final int mRadius;
 
 	/** Peak alpha of the halo at the shape edge. */
-	private static final int EDGE_ALPHA = 16;
+	private static final int EDGE_ALPHA = 12;
 
 	public DialogShadowDrawable(int padLeft, int padTop, int padRight, int padBottom,
 	                            int shape, int radiusPx) {
