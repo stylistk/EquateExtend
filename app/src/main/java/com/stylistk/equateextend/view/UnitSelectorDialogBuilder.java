@@ -177,9 +177,7 @@ public class UnitSelectorDialogBuilder {
 
 		LinearLayout outer = new LinearLayout(mContext);
 		outer.setOrientation(LinearLayout.VERTICAL);
-		// No right padding: the scrolling list reaches the dialog edge so its
-		// scroll indicator sits there.  The list keeps its own right padding.
-		outer.setPadding(dp(16), dp(24), 0, dp(24));
+		outer.setPadding(dp(16), dp(24), dp(16), dp(24));
 
 		// Search row: magnifier + live search field + select/deselect toggle
 		LinearLayout searchRow = new LinearLayout(mContext);
@@ -219,13 +217,12 @@ public class UnitSelectorDialogBuilder {
 		// Scrollable category list
 		ScrollView scrollView = new ScrollView(mContext);
 		scrollView.setFillViewport(true);
+		// Same 36dp clearance for the indicator at the rounded corner.
+		scrollView.setPadding(0, 0, dp(20), 0);
 		ViewUtils.applyThinScrollbar(scrollView, mContext, ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
 		scrollView.setScrollbarFadingEnabled(true);
 		mRoot = new LinearLayout(mContext);
 		mRoot.setOrientation(LinearLayout.VERTICAL);
-		// Right padding lives on the rows, not the ScrollView, so the scroll
-		// indicator is drawn at the dialog edge.
-		mRoot.setPadding(0, 0, dp(16), 0);
 		scrollView.addView(mRoot);
 		outer.addView(scrollView);
 

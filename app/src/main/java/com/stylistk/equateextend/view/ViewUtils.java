@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.Drawable;
 import android.text.Html;
 import android.text.Spanned;
 import android.util.DisplayMetrics;
@@ -132,82 +131,7 @@ public class ViewUtils {
 		// Keep the dialog readable in landscape: cap its width instead of
 		// stretching it across the whole screen.
 		width = Math.min(width, (int) (MAX_DIALOG_WIDTH_DP * dm.density));
-		// The window also holds the transparent margin for the self-drawn
-		// shadow, so grow it by that much and the visible dialog keeps its
-		// old width.  Never let the window exceed the screen: that would push
-		// the dialog sideways and clip its shadow.
-		int[] pads = dialogShadowPads(w.getDecorView());
-		if (pads != null) {
-			int extra = pads[0] + pads[2];
-			width = Math.min(width, dm.widthPixels - extra) + extra;
-		}
 		w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-	}
-
-	private static int[] dialogShadowPads(View decor) {
-		if (decor == null) return null;
-		Object tag = decor.getTag(R.id.dialog_shadow_pads);
-		return tag instanceof int[] ? (int[]) tag : null;
-	}
-
-	/**
-	 * Transparent margin the self-drawn dialog shadow needs, in dp.  The side
-	 * margin must be at least the dialog's corner radius (36dp): a square
-	 * content view inset by less than the radius pokes out over the rounded
-	 * or chamfered corner and hides it.
-	 */
-	public static final int DIALOG_SHADOW_SIDE_DP = 36;
-	public static final int DIALOG_SHADOW_TOP_DP = 34;
-	public static final int DIALOG_SHADOW_BOTTOM_DP = 44;
-
-	/**
-	 * Draw a soft shadow around the dialog's own background shape, inside the
-	 * window.  The window gets a transparent margin for it and the content is
-	 * inset by the same margin, so the visible dialog keeps its size while the
-	 * shadow can fade all the way to zero (unlike the platform window shadow,
-	 * whose last row still has a visible grey step).
-	 */
-	public static void applyDialogShadow(Dialog dialog) {
-		if (dialog == null) return;
-		final Window w = dialog.getWindow();
-		if (w == null) return;
-		final Context c = dialog.getContext();
-		final View decor = w.getDecorView();
-		if (dialogShadowPads(decor) != null) return;
-		Drawable amber = decor.getBackground();
-		if (amber == null) return;
-
-		final int l = dpToPx(c, DIALOG_SHADOW_SIDE_DP);
-		final int t = dpToPx(c, DIALOG_SHADOW_TOP_DP);
-		final int b = dpToPx(c, DIALOG_SHADOW_BOTTOM_DP);
-		decor.setTag(R.id.dialog_shadow_pads, new int[]{l, t, l, b});
-
-		boolean edge = StyleHelper.isEdge(c);
-		DialogShadowDrawable shadow = new DialogShadowDrawable(l, t, l, b,
-				  edge ? DialogShadowDrawable.SHAPE_CHAMFER
-					  : DialogShadowDrawable.SHAPE_ROUNDED,
-				  dpToPx(c, edge ? 32 : 36));
-		android.graphics.drawable.LayerDrawable layers =
-				  new android.graphics.drawable.LayerDrawable(
-							 new Drawable[]{shadow, amber});
-		layers.setLayerInset(1, l, t, l, b);
-		w.setBackgroundDrawable(layers);
-
-		View content = decor.findViewById(android.R.id.content);
-		if (content != null) {
-			content.setPadding(content.getPaddingLeft() + l,
-					  content.getPaddingTop() + t,
-					  content.getPaddingRight() + l,
-					  content.getPaddingBottom() + b);
-		}
-
-		// A width that is already fixed must grow by the margin, or the
-		// dialog loses that width from its content.
-		android.view.WindowManager.LayoutParams lp = w.getAttributes();
-		if (lp.width > 0) {
-			lp.width += l + l;
-			w.setAttributes(lp);
-		}
 	}
 
 	/** Widest a dialog may get, so landscape does not stretch it edge to edge. */
@@ -365,9 +289,10 @@ public class ViewUtils {
 			// The fading edge is painted with the view's solid colour, so
 			// give the scroller the dialog background first: otherwise it
 			// fades to white and reads as a white line on the amber dialog.
-			// Force it even when the scroller already has a background: a
-			// white background is what made the fade read as a white line.
-			root.setBackgroundColor(DIALOG_BACKGROUND);
+			// Only when it has none: an opaque square background would cover
+			// the dialog's rounded or chamfered corners.
+			if (root.getBackground() == null)
+				root.setBackgroundColor(DIALOG_BACKGROUND);
 			root.setVerticalFadingEdgeEnabled(true);
 			root.setFadingEdgeLength(dpToPx(c, 24));
 			root.setHorizontalFadingEdgeEnabled(false);

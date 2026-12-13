@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Tag key holding the [left, top, right, bottom] transparent margin that
-         the self-drawn dialog shadow needs inside its window. -->
-    <item name="dialog_shadow_pads" type="id" />
-</resources>

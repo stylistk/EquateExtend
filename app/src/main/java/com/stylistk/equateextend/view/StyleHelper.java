@@ -257,9 +257,7 @@ public final class StyleHelper {
 			w.setBackgroundDrawable(chamfer(dialog.getContext(), AMBER, 32));
 			applyTree(w.getDecorView());
 		}
-		// Both styles get the self-drawn shadow; it replaces the platform one.
-		ViewUtils.applyDialogShadow(dialog);
-		// Both styles also share the same press highlight per theme.
+		// Both styles share the same press highlight per theme.
 		styleDialogButtons(w.getDecorView());
 	}
 
