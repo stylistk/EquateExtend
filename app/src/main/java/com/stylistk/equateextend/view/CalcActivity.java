@@ -442,8 +442,13 @@ public class CalcActivity extends AppCompatActivity
 		// Keep the area behind the transparent system bars the same colour as
 		// the themed window, so light mode never shows a black bar strip.
 		View drawerRoot = findViewById(R.id.drawer_layout);
-		if (drawerRoot != null)
+		if (drawerRoot != null) {
 			drawerRoot.setBackgroundColor(ThemeHelper.isLight(this) ? Color.WHITE : Color.BLACK);
+			// In light mode the main screen is veiled white instead of being
+			// darkened, so the whole surface stays light behind the drawer.
+			((DrawerLayout) drawerRoot).setScrimColor(
+					  ThemeHelper.isLight(this) ? 0x40FFFFFF : 0x99000000);
+		}
 
 		//either get old calc or create a new one
 		mCalc = Calculator.getCalculator(this);
@@ -777,6 +782,13 @@ public class CalcActivity extends AppCompatActivity
 		TabPageIndicator mUnitTypeTabIndicator = (TabPageIndicator) findViewById(R.id.unit_type_titles);
 		mUnitTypeTabIndicator.setViewPager(mUnitTypeViewPager);
 		mUnitTypeTabIndicator.setVisibility(View.VISIBLE);
+		// Fade the tab strip at both ends when more unit types sit beyond the
+		// edge (common in landscape).  The fading edge takes the view's solid
+		// colour, so match the strip to the app background.
+		mUnitTypeTabIndicator.setBackgroundColor(
+				  ThemeHelper.isLight(this) ? Color.WHITE : Color.BLACK);
+		mUnitTypeTabIndicator.setHorizontalFadingEdgeEnabled(true);
+		mUnitTypeTabIndicator.setFadingEdgeLength(ViewUtils.dpToPx(this, 32));
 
 		//need to tell calc when a new UnitType page is selected
 		mUnitTypeTabIndicator.setOnPageChangeListener(new ViewPager.OnPageChangeListener() {
@@ -1321,18 +1333,6 @@ public class CalcActivity extends AppCompatActivity
 					child.setVisibility(View.GONE);
 			}
 		}
-		disableFading(dialog.getWindow().getDecorView());
-	}
-
-	private static void disableFading(View root) {
-		if (root instanceof android.widget.ScrollView) {
-			((android.widget.ScrollView) root).setVerticalFadingEdgeEnabled(false);
-			((android.widget.ScrollView) root).setHorizontalFadingEdgeEnabled(false);
-		}
-		if (!(root instanceof ViewGroup)) return;
-		ViewGroup group = (ViewGroup) root;
-		for (int i = 0; i < group.getChildCount(); i++)
-			disableFading(group.getChildAt(i));
 	}
 
 	/**

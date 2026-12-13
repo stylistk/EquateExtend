@@ -75,7 +75,12 @@ class SecondaryTextButton extends Button {
 	@Override
 	protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
 		super.onLayout(changed, left, top, right, bottom);
-		if (changed) layoutText();
+		// Always, not only when the bounds changed: a recycled key can get a
+		// new (shorter or longer) label while keeping the same bounds, and
+		// layoutText() bails out when the text arrives before the first
+		// layout.  Skipping it then left the old X offset, which showed as a
+		// randomly left-aligned label in landscape.
+		layoutText();
 	}
 
 

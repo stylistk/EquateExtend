@@ -11,6 +11,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
@@ -251,9 +252,14 @@ public final class StyleHelper {
 		Window w = dialog.getWindow();
 		if (w == null) return;
 		ViewUtils.fitDialogToScreen(dialog);
-		if (!isEdge(dialog.getContext())) return;
-		w.setBackgroundDrawable(chamfer(dialog.getContext(), AMBER, 32));
-		applyTree(w.getDecorView());
+		boolean edge = isEdge(dialog.getContext());
+		if (edge) {
+			w.setBackgroundDrawable(chamfer(dialog.getContext(), AMBER, 32));
+			applyTree(w.getDecorView());
+		}
+		// Both styles get the self-drawn shadow; it replaces the platform one.
+		ViewUtils.applyDialogShadow(dialog);
+		// Both styles also share the same press highlight per theme.
 		styleDialogButtons(w.getDecorView());
 	}
 
@@ -276,14 +282,37 @@ public final class StyleHelper {
 		}
 	}
 
-	/** Give any view the chamfered press highlight used by dialog buttons. */
+	/**
+	 * Give a dialog button the shared press highlight: a soft tint in light
+	 * themes and a deeper one in dark themes.  Edge cuts its corner, Material
+	 * keeps the platform's rounded shape but gets the same colour.
+	 */
 	public static void applyButtonHighlight(View v) {
-		if (v == null || !isEdge(v.getContext())) return;
+		if (v == null) return;
 		Context c = v.getContext();
-		RippleDrawable ripple = new RippleDrawable(
-				  ColorStateList.valueOf(0x33000000), null, chamfer(c, Color.WHITE));
-		v.setBackground(ripple);
-		v.setTag(TAG_KEEP);
+		// 10% matches the platform ripple in light mode; dark uses the deeper
+		// Edge tint, which is what the light-on-amber Material ripple lacked.
+		int color = ThemeHelper.isLight(c) ? 0x1A000000 : 0x33000000;
+		if (isEdge(c)) {
+			RippleDrawable ripple = new RippleDrawable(
+					  ColorStateList.valueOf(color), null, chamfer(c, Color.WHITE));
+			v.setBackground(ripple);
+			v.setTag(TAG_KEEP);
+		} else {
+			tintRipple(v.getBackground(), color);
+		}
+	}
+
+	/** Recolour the ripple inside a button background, keeping its shape. */
+	private static void tintRipple(Drawable d, int color) {
+		if (d instanceof RippleDrawable) {
+			((RippleDrawable) d).setColor(ColorStateList.valueOf(color));
+		} else if (d instanceof InsetDrawable) {
+			tintRipple(((InsetDrawable) d).getDrawable(), color);
+		} else if (d instanceof LayerDrawable) {
+			LayerDrawable l = (LayerDrawable) d;
+			for (int i = 0; i < l.getNumberOfLayers(); i++) tintRipple(l.getDrawable(i), color);
+		}
 	}
 
 	// ------------------------------------------------------------------

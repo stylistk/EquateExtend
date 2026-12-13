@@ -204,6 +204,11 @@ public class ConvertButton extends SecondaryTextButton {
 	protected void drawMainText(Canvas canvas) {
 		CharSequence cs = getText();
 		String text = cs == null ? "" : cs.toString();
+		// Recompute before every draw.  The divided ("USD/[1953]") layout
+		// keeps its own X/Y fields, and a recycled key could otherwise draw
+		// with the previous label's offsets - which showed as a randomly
+		// left-aligned label in landscape.
+		layoutText();
 		if (text.contains("/")){
 
 			getPaint().setColor(getCurrentTextColor());

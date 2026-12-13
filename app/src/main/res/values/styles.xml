@@ -106,9 +106,9 @@
       <item name="android:textColorAlertDialogListItem">#000000</item>
       <!-- Light theme: no dim behind dialogs. -->
       <item name="android:backgroundDimEnabled">false</item>
-      <!-- Drop shadow comes from the window elevation, drawn by the system
-           outside the window bounds so it fades instead of being clipped. -->
-      <item name="android:windowElevation">24dp</item>
+      <!-- The drop shadow is drawn by the app inside the window
+           (DialogShadowDrawable), so the platform one is off. -->
+      <item name="android:windowElevation">0dp</item>
    </style>
 
    <!-- Light variant used by screens that must turn white in light theme. -->
