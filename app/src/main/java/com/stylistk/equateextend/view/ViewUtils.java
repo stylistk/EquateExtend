@@ -278,11 +278,13 @@ public class ViewUtils {
 		ViewGroup group = (ViewGroup) root;
 		for (int i = group.getChildCount() - 1; i >= 0; i--) {
 			View child = group.getChildAt(i);
-			if (child instanceof ViewGroup) {
-				hideThinDividers(child, maxHeightPx);
-			} else if (child.getVisibility() == View.VISIBLE
-					  && child.getHeight() > 0 && child.getHeight() <= maxHeightPx) {
+			if (child.getVisibility() != View.VISIBLE) continue;
+			if (child.getHeight() > 0 && child.getHeight() <= maxHeightPx) {
+				// A divider is sometimes wrapped in a one-line FrameLayout,
+				// so containers count too as long as they are this thin.
 				child.setVisibility(View.GONE);
+			} else if (child instanceof ViewGroup) {
+				hideThinDividers(child, maxHeightPx);
 			}
 		}
 	}

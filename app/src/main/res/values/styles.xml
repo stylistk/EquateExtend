@@ -97,6 +97,11 @@
       <!-- No content overlay: its edge reads as a thin line at the bottom
            of a tall dialog on light backgrounds. -->
       <item name="android:windowContentOverlay">@null</item>
+      <!-- No platform divider lines anywhere in a dialog: on the amber they
+           render as a thin pale yellow line. -->
+      <item name="android:dividerHorizontal">@android:color/transparent</item>
+      <item name="android:dividerVertical">@android:color/transparent</item>
+      <item name="android:listDivider">@android:color/transparent</item>
       <item name="colorAccent">#000000</item>
       <item name="colorPrimary">#000000</item>
       <item name="colorControlActivated">#FF888888</item>
