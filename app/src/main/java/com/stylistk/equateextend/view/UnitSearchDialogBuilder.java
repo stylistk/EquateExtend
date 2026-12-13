@@ -210,7 +210,11 @@ public class UnitSearchDialogBuilder {
 		mAlertDialog.show();
 		StyleHelper.applyDialog(mAlertDialog);
 		ViewUtils.applyDialogSideMargin(mAlertDialog, context, 24);
-		ViewUtils.capDialogHeight(mAlertDialog, context, 0.65f);
+		// In landscape the title, search row and buttons already eat most of
+		// a 65% cap, so give the dialog more of the screen there.
+		android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+		ViewUtils.capDialogHeight(mAlertDialog, context,
+				  dm.widthPixels > dm.heightPixels ? 0.85f : 0.65f);
 		// Let the list itself scroll inside a bounded height: a wrapping
 		// ScrollView would swallow the drags and scroll the search row away.
 		ViewUtils.capScrollableHeight(listView, 0.55f);

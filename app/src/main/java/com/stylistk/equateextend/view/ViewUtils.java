@@ -220,8 +220,10 @@ public class ViewUtils {
 	 */
 	public static int dialogListMaxHeight(Context c) {
 		DisplayMetrics dm = c.getResources().getDisplayMetrics();
-		return Math.min((int) (dm.heightPixels * 0.55f),
-				  dm.heightPixels - dpToPx(c, 360));
+		// Reserve at most half the screen for the chrome: a fixed 360dp is
+		// most of a landscape phone, which left the list a row tall.
+		int reserve = Math.min(dpToPx(c, 360), dm.heightPixels / 2);
+		return Math.min((int) (dm.heightPixels * 0.55f), dm.heightPixels - reserve);
 	}
 
 	/**
@@ -265,6 +267,20 @@ public class ViewUtils {
 			if (lp != null && lp.height != h) {
 				lp.height = h;
 				scroller.setLayoutParams(lp);
+			}
+			// If a wrapping ScrollView around the dialog content can still
+			// scroll, it would take the drag and scroll the pinned search row
+			// away.  Trim the list by exactly that overflow so it cannot.
+			ScrollView outer = findAncestorScroll(scroller);
+			if (outer != null && outer.getChildCount() > 0) {
+				outer.post(() -> {
+					int overflow = outer.getChildAt(0).getHeight() - outer.getHeight();
+					if (overflow <= 0) return;
+					ViewGroup.LayoutParams olp = scroller.getLayoutParams();
+					int floor = dpToPx(c, 120);
+					olp.height = Math.max(floor, olp.height - overflow);
+					scroller.setLayoutParams(olp);
+				});
 			}
 		});
 	}
@@ -322,7 +338,7 @@ public class ViewUtils {
 			// Keep a strip free above and below the window so its elevation
 			// shadow has room to fade instead of being cut at the screen edge.
 			int maxH = Math.min((int) (dm.heightPixels * 0.92f),
-					  dm.heightPixels - dpToPx(c, 128));
+					  dm.heightPixels - dpToPx(c, 96));
 			int width = w.getAttributes().width > 0
 					  ? w.getAttributes().width : dm.widthPixels;
 			decor.measure(
@@ -389,6 +405,16 @@ public class ViewUtils {
 			if (!(p instanceof View)) break;
 			p = ((View) p).getParent();
 		}
+	}
+
+	/** Nearest ScrollView above a view, if any. */
+	private static ScrollView findAncestorScroll(View v) {
+		android.view.ViewParent p = v.getParent();
+		while (p instanceof View) {
+			if (p instanceof ScrollView) return (ScrollView) p;
+			p = ((View) p).getParent();
+		}
+		return null;
 	}
 
 	private static boolean isScrollable(View v) {
