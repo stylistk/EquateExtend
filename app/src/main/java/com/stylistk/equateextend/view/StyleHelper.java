@@ -254,6 +254,36 @@ public final class StyleHelper {
 		if (!isEdge(dialog.getContext())) return;
 		w.setBackgroundDrawable(chamfer(dialog.getContext(), AMBER, 32));
 		applyTree(w.getDecorView());
+		styleDialogButtons(w.getDecorView());
+	}
+
+	/**
+	 * In Edge the button-bar highlight (OK, Cancel, Done, Clear, Undo...) is a
+	 * sharp rectangle with the bottom-right corner cut, instead of the
+	 * platform's rounded ripple.
+	 */
+	private static void styleDialogButtons(View v) {
+		if (v == null) return;
+		if (v instanceof Button
+				  || v.getId() == android.R.id.button1
+				  || v.getId() == android.R.id.button2
+				  || v.getId() == android.R.id.button3) {
+			applyButtonHighlight(v);
+		}
+		if (v instanceof ViewGroup) {
+			ViewGroup g = (ViewGroup) v;
+			for (int i = 0; i < g.getChildCount(); i++) styleDialogButtons(g.getChildAt(i));
+		}
+	}
+
+	/** Give any view the chamfered press highlight used by dialog buttons. */
+	public static void applyButtonHighlight(View v) {
+		if (v == null || !isEdge(v.getContext())) return;
+		Context c = v.getContext();
+		RippleDrawable ripple = new RippleDrawable(
+				  ColorStateList.valueOf(0x33000000), null, chamfer(c, Color.WHITE));
+		v.setBackground(ripple);
+		v.setTag(TAG_KEEP);
 	}
 
 	// ------------------------------------------------------------------

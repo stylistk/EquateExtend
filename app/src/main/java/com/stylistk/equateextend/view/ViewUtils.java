@@ -58,8 +58,8 @@ public class ViewUtils {
 	public static final int SEARCH_LINE_COLOR = 0x40333333;
 
 	/** Shared look for every dialog scroll indicator: thin and faint. */
-	public static final int DIALOG_SCROLLBAR_COLOR = 0x33333333;
-	public static final float DIALOG_SCROLLBAR_WIDTH_DP = 1.5f;
+	public static final int DIALOG_SCROLLBAR_COLOR = 0x55333333;
+	public static final float DIALOG_SCROLLBAR_WIDTH_DP = 2.5f;
 
 	/**
 	 * Style an EditText as the search field used by the Unit View and Change
@@ -179,11 +179,15 @@ public class ViewUtils {
 		}
 
 		final View decor = w.getDecorView();
+		// Style at once, not only after the first layout: otherwise the
+		// platform's thick, dark indicator is drawn for a moment before the
+		// thin one replaces it.
+		styleScrollbars(decor, c);
 		decor.post(() -> {
 			// Keep a strip free above and below the window so its elevation
 			// shadow has room to fade instead of being cut at the screen edge.
 			int maxH = Math.min((int) (dm.heightPixels * 0.92f),
-					  dm.heightPixels - dpToPx(c, 96));
+					  dm.heightPixels - dpToPx(c, 128));
 			int width = w.getAttributes().width > 0
 					  ? w.getAttributes().width : dm.widthPixels;
 			decor.measure(
@@ -206,6 +210,13 @@ public class ViewUtils {
 	public static void styleScrollbars(View root, Context c) {
 		if (root == null || c == null) return;
 		if (isScrollable(root)) {
+			// No fading edges: on the amber dialog they read as a white
+			// line at the bottom edge once the content is tall enough to
+			// scroll.  A horizontal bar would sit right on that edge too,
+			// and dialog content only ever scrolls vertically.
+			root.setVerticalFadingEdgeEnabled(false);
+			root.setHorizontalFadingEdgeEnabled(false);
+			root.setHorizontalScrollBarEnabled(false);
 			applyThinScrollbar(root, c, DIALOG_SCROLLBAR_COLOR, DIALOG_SCROLLBAR_WIDTH_DP);
 			root.setScrollbarFadingEnabled(true);
 		}
@@ -336,7 +347,8 @@ public class ViewUtils {
 		card.addView(scroller, new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 		applyThinScrollbar(scroller, c,
-				light ? SEARCH_LINE_COLOR : 0x66FFFFFF, 1.25f);
+				light ? DIALOG_SCROLLBAR_COLOR : 0x66FFFFFF,
+				DIALOG_SCROLLBAR_WIDTH_DP);
 		scroller.setScrollbarFadingEnabled(true);
 
 		// As narrow as the widest entry allows, never the whole screen.

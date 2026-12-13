@@ -219,7 +219,6 @@ public class UnitSelectorDialogBuilder {
 		scrollView.setFillViewport(true);
 		ViewUtils.applyThinScrollbar(scrollView, mContext, ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
 		scrollView.setScrollbarFadingEnabled(true);
-		ViewUtils.applyFadeEdges(scrollView, mContext);
 		mRoot = new LinearLayout(mContext);
 		mRoot.setOrientation(LinearLayout.VERTICAL);
 		scrollView.addView(mRoot);

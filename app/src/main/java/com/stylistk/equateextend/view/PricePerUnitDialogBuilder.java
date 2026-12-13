@@ -232,8 +232,8 @@ public class PricePerUnitDialogBuilder {
 
 		ScrollView scroll = new ScrollView(mContext);
 		scroll.addView(root);
-		ViewUtils.applyFadeEdges(scroll, mContext);
-		ViewUtils.applyThinScrollbar(scroll, mContext, ViewUtils.SEARCH_LINE_COLOR, 1.25f);
+		ViewUtils.applyThinScrollbar(scroll, mContext,
+				ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
 		scroll.setScrollbarFadingEnabled(true);
 		mScroll = scroll;
 		builder.setView(scroll);

@@ -334,7 +334,6 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             yearList.setClipToPadding(false);
             ViewUtils.applyThinScrollbar(yearList, getActivity(),
                     ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
-            ViewUtils.applyFadeEdges(yearList, getActivity());
 
             final android.widget.BaseAdapter adapter = new android.widget.BaseAdapter() {
                 @Override public int getCount() { return years.length; }
@@ -406,6 +405,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             cancelButton.setPadding(0, ViewUtils.dpToPx(getActivity(), 12),
                     side, 0);
             cancelButton.setOnClickListener(v -> dialog.dismiss());
+            StyleHelper.applyButtonHighlight(cancelButton);
             root.addView(cancelButton);
 
             dialog.setContentView(root);

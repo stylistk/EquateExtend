@@ -94,6 +94,9 @@
 
    <style name="AppTheme.Dialog" parent="Theme.AppCompat.Dialog.Alert">
       <item name="android:windowBackground">@drawable/dialog_rounded_background</item>
+      <!-- No content overlay: its edge reads as a thin line at the bottom
+           of a tall dialog on light backgrounds. -->
+      <item name="android:windowContentOverlay">@null</item>
       <item name="colorAccent">#000000</item>
       <item name="colorPrimary">#000000</item>
       <item name="colorControlActivated">#FF888888</item>
@@ -105,7 +108,7 @@
       <item name="android:backgroundDimEnabled">false</item>
       <!-- Drop shadow comes from the window elevation, drawn by the system
            outside the window bounds so it fades instead of being clipped. -->
-      <item name="android:windowElevation">10dp</item>
+      <item name="android:windowElevation">24dp</item>
    </style>
 
    <!-- Light variant used by screens that must turn white in light theme. -->
