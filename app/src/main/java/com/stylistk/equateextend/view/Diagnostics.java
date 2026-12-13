@@ -59,13 +59,17 @@ final class Diagnostics {
 				  new ViewTreeObserver.OnGlobalLayoutListener() {
 			@Override
 			public void onGlobalLayout() {
-				long now = SystemClock.uptimeMillis();
-				// Rotation and tab switches produce a burst of layout passes;
-				// one log per burst is enough and keeps logcat readable.
-				if (now - sLastKeyLog < 750) return;
-				sLastKeyLog = now;
 				logKeyGeometry(root);
 			}
+		});
+		// Layout listeners can miss a redraw after a recycled key gets a new
+		// label, so also log at draw time (throttled) to catch the drift
+		// exactly when the key is on screen.
+		root.getViewTreeObserver().addOnDrawListener(() -> {
+			long now = SystemClock.uptimeMillis();
+			if (now - sLastKeyLog < 1000) return;
+			sLastKeyLog = now;
+			logKeyGeometryNow(root);
 		});
 	}
 
@@ -112,6 +116,13 @@ final class Diagnostics {
 							  .append(" gravity=").append(Integer.toHexString(tv.getGravity()))
 							  .append(" textSize=").append(fmt(tv.getTextSize()))
 							  .append(" measure=").append(fmt(tv.getPaint().measureText(text)));
+					Drawable bg = tv.getBackground();
+					if (bg != null)
+						sb.append(" bg=").append(bg.getClass().getSimpleName())
+								  .append(" bgBounds=").append(bg.getBounds().toShortString());
+					if (v.getTranslationX() != 0f || v.getTranslationY() != 0f)
+						sb.append(" translation=").append(fmt(v.getTranslationX())).append(',')
+								  .append(fmt(v.getTranslationY()));
 					Layout layout = tv.getLayout();
 					if (layout != null && layout.getLineCount() > 0) {
 						float drawnLeft = tv.getCompoundPaddingLeft() + layout.getLineLeft(0);
@@ -236,6 +247,7 @@ final class Diagnostics {
 				}
 			}
 		}
+		logEdgeColors(decor, bmp, bw, bh, w, h, 0, 0);
 		bmp.recycle();
 
 		int y = 0;
@@ -278,6 +290,63 @@ final class Diagnostics {
 		return Math.abs(r - TARGET_R) <= TARGET_TOL
 				  && Math.abs(g - TARGET_G) <= TARGET_TOL
 				  && Math.abs(b - TARGET_B) <= TARGET_TOL;
+	}
+
+	/**
+	 * Log the dominant colours in the first and last rows of every scroll
+	 * container.  This finds the amber line even when its shade differs from
+	 * the one measured earlier: the plain dialog amber is #FFBB00, so any
+	 * other dominant edge colour is the line (or a gradient of it).
+	 */
+	private static void logEdgeColors(View v, Bitmap bmp, int bw, int bh,
+			  int w, int h, int offX, int offY) {
+		if (v == null || v.getVisibility() != View.VISIBLE) return;
+		int x0 = offX + v.getLeft();
+		int y0 = offY + v.getTop();
+		int x1 = x0 + v.getWidth();
+		int y1 = y0 + v.getHeight();
+		if ((v instanceof ListView || v instanceof ScrollView)
+				  && v.getWidth() > 0 && v.getHeight() > 0) {
+			logBand(v, bmp, bw, bh, w, h, x0, y0, x1, y1, true);
+			logBand(v, bmp, bw, bh, w, h, x0, y0, x1, y1, false);
+		}
+		if (v instanceof ViewGroup) {
+			ViewGroup g = (ViewGroup) v;
+			for (int i = 0; i < g.getChildCount(); i++)
+				logEdgeColors(g.getChildAt(i), bmp, bw, bh, w, h, x0, y0);
+		}
+	}
+
+	private static void logBand(View owner, Bitmap bmp, int bw, int bh,
+			  int w, int h, int x0, int y0, int x1, int y1, boolean top) {
+		int bx0 = Math.max(0, Math.round(x0 * bw / (float) w));
+		int bx1 = Math.min(bw - 1, Math.round(x1 * bw / (float) w));
+		int by0 = Math.max(0, Math.round(y0 * bh / (float) h));
+		int by1 = Math.min(bh - 1, Math.round(y1 * bh / (float) h));
+		if (bx1 <= bx0 || by1 <= by0) return;
+		// First/last four rows inside the container.
+		int rowStart = top ? by0 : Math.max(by0, by1 - 3);
+		int rowEnd = top ? Math.min(by1, by0 + 3) : by1;
+		java.util.HashMap<Integer, Integer> counts = new java.util.HashMap<>();
+		for (int y = rowStart; y <= rowEnd; y++) {
+			for (int x = bx0; x <= bx1; x++) {
+				int p = bmp.getPixel(x, y);
+				Integer n = counts.get(p);
+				counts.put(p, n == null ? 1 : n + 1);
+			}
+		}
+		List<java.util.Map.Entry<Integer, Integer>> entries =
+				  new ArrayList<>(counts.entrySet());
+		entries.sort((a, b) -> b.getValue() - a.getValue());
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < Math.min(3, entries.size()); i++) {
+			if (i > 0) sb.append(", ");
+			sb.append(String.format(java.util.Locale.US, "#%06X x%d",
+					  entries.get(i).getKey() & 0xFFFFFF, entries.get(i).getValue()));
+		}
+		Log.i(TAG_PROBE, "edge " + (top ? "top" : "bottom") + ' '
+				  + owner.getClass().getSimpleName() + '#' + idName(owner)
+				  + " y=" + (top ? by0 : by1) + " colours: " + sb);
 	}
 
 	/** Log every scroll container in the dialog and how it is configured. */
