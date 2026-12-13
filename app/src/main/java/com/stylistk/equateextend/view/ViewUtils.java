@@ -134,9 +134,13 @@ public class ViewUtils {
 		width = Math.min(width, (int) (MAX_DIALOG_WIDTH_DP * dm.density));
 		// The window also holds the transparent margin for the self-drawn
 		// shadow, so grow it by that much and the visible dialog keeps its
-		// old width.
+		// old width.  Never let the window exceed the screen: that would push
+		// the dialog sideways and clip its shadow.
 		int[] pads = dialogShadowPads(w.getDecorView());
-		if (pads != null) width += pads[0] + pads[2];
+		if (pads != null) {
+			int extra = pads[0] + pads[2];
+			width = Math.min(width, dm.widthPixels - extra) + extra;
+		}
 		w.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
 	}
 
@@ -146,10 +150,15 @@ public class ViewUtils {
 		return tag instanceof int[] ? (int[]) tag : null;
 	}
 
-	/** Transparent margin the self-drawn dialog shadow needs, in dp. */
-	public static final int DIALOG_SHADOW_SIDE_DP = 20;
-	public static final int DIALOG_SHADOW_TOP_DP = 18;
-	public static final int DIALOG_SHADOW_BOTTOM_DP = 28;
+	/**
+	 * Transparent margin the self-drawn dialog shadow needs, in dp.  The side
+	 * margin must be at least the dialog's corner radius (36dp): a square
+	 * content view inset by less than the radius pokes out over the rounded
+	 * or chamfered corner and hides it.
+	 */
+	public static final int DIALOG_SHADOW_SIDE_DP = 36;
+	public static final int DIALOG_SHADOW_TOP_DP = 34;
+	public static final int DIALOG_SHADOW_BOTTOM_DP = 44;
 
 	/**
 	 * Draw a soft shadow around the dialog's own background shape, inside the
@@ -293,12 +302,15 @@ public class ViewUtils {
 			root.setHorizontalScrollBarEnabled(false);
 			applyThinScrollbar(root, c, DIALOG_SCROLLBAR_COLOR, DIALOG_SCROLLBAR_WIDTH_DP);
 			root.setScrollbarFadingEnabled(true);
-			// No footer/header divider: it draws as an odd coloured line at
-			// the end of the list.
+			// Same recipe that removed the odd line in the historical USD
+			// dialog: no divider, no divider height, transparent cache color.
 			if (root instanceof android.widget.ListView) {
 				android.widget.ListView list = (android.widget.ListView) root;
+				list.setDivider(null);
+				list.setDividerHeight(0);
 				list.setFooterDividersEnabled(false);
 				list.setHeaderDividersEnabled(false);
+				list.setCacheColorHint(Color.TRANSPARENT);
 			}
 		}
 		if (root instanceof ViewGroup) {

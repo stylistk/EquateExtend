@@ -201,7 +201,9 @@ public class UnitSearchDialogBuilder {
 
 		mAlertDialog = builder.create();
 
-		mAlertDialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+		// Keep the keyboard down when the dialog opens: forcing it up left
+		// only one or two rows of the list visible on a phone.
+		mAlertDialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		mAlertDialog.show();
 		StyleHelper.applyDialog(mAlertDialog);
 		ViewUtils.applyDialogSideMargin(mAlertDialog, context, 24);
