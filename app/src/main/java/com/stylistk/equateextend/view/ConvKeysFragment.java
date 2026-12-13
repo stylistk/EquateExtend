@@ -315,7 +315,10 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             int side = ViewUtils.dpToPx(getActivity(), 36);
             // No right padding: the list reaches the dialog edge so its
             // scroll indicator sits there like in every other dialog.
-            root.setPadding(side, ViewUtils.dpToPx(getActivity(), 16), 0,
+            // 12dp less on the left than the header, so the radios sit closer
+            // to the edge; the header keeps its own 12dp.
+            root.setPadding(ViewUtils.dpToPx(getActivity(), 24),
+                    ViewUtils.dpToPx(getActivity(), 16), 0,
                     ViewUtils.dpToPx(getActivity(), 20));
 
             TextView header = new TextView(getActivity());
@@ -323,7 +326,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             header.setTextSize(24);
             header.setTypeface(null, android.graphics.Typeface.BOLD);
             header.setTextColor(android.graphics.Color.BLACK);
-            header.setPadding(0, 0, side, 0);
+            header.setPadding(ViewUtils.dpToPx(getActivity(), 12), 0, side, 0);
             root.addView(header);
 
             final ListView yearList = new ListView(getActivity());

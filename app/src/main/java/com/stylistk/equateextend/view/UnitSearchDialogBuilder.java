@@ -125,9 +125,11 @@ public class UnitSearchDialogBuilder {
 		searchRow.setOrientation(LinearLayout.HORIZONTAL);
 		searchRow.setGravity(Gravity.CENTER_VERTICAL);
 		searchRow.addView(searchIcon);
-		searchRow.addView(filterEditText,
-				new LinearLayout.LayoutParams(0,
-						android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+		LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(0,
+				  android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+		// 6dp shorter on the right so the underline stops before the toggles.
+		searchParams.rightMargin = ViewUtils.dpToPx(context, 6);
+		searchRow.addView(filterEditText, searchParams);
 
 		filterEditText.setInputType(InputType.TYPE_CLASS_TEXT);
 		filterEditText.setHint(android.text.TextUtils.concat(" ", hint));

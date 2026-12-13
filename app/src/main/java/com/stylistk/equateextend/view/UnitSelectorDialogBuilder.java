@@ -205,7 +205,7 @@ public class UnitSelectorDialogBuilder {
 		searchRow.addView(mSearchBox);
 
 		mSelectToggleBtn = new ImageView(mContext);
-		mSelectToggleBtn.setPadding(dp(8), dp(4), dp(8), dp(4));
+		mSelectToggleBtn.setPadding(dp(8), dp(4), dp(2), dp(4));
 		mSelectToggleBtn.setOnClickListener(v -> toggleSelectAll());
 
 		// Expand/collapse all, using the familiar chevron pair.
@@ -319,7 +319,7 @@ public class UnitSelectorDialogBuilder {
 			grip.setText("\u283F");
 			grip.setTextSize(20);
 			grip.setTextColor(0xFF444444);
-			grip.setPadding(0, 0, dp(10), 0);
+			grip.setPadding(dp(6), 0, dp(10), 0);
 			grip.setContentDescription("Reorder " + typeName);
 			categoryRow.addView(grip);
 
@@ -402,7 +402,7 @@ public class UnitSelectorDialogBuilder {
 		grip.setText("\u283F");
 		grip.setTextSize(20);
 		grip.setTextColor(0xFF444444);
-		grip.setPadding(0, 0, dp(10), 0);
+		grip.setPadding(dp(6), 0, dp(10), 0);
 		grip.setContentDescription("Reorder " + title);
 		row.addView(grip);
 
@@ -413,6 +413,8 @@ public class UnitSelectorDialogBuilder {
 		cb.setOnCheckedChangeListener(
 				  (buttonView, isChecked) -> setMathPageEnabled(pageKey, isChecked));
 		row.addView(cb);
+		// Also tracked here so select/deselect all reaches math pages too.
+		mCategoryCheckboxes.put(pageKey, cb);
 
 		TextView header = new TextView(mContext);
 		header.setText(title);
@@ -711,18 +713,30 @@ public class UnitSelectorDialogBuilder {
 		mExpandToggleBtn.setRotation(allExpanded ? 0f : 180f);
 	}
 
+	private boolean isCategoryEnabled(String key) {
+		if (MathFunctions.isMathPageKey(key)) return isMathPageEnabled(key);
+		return !mDisabledCategories.contains(key);
+	}
+
+	private boolean allCategoriesDisabled() {
+		for (String key : mCategoryOrder) if (isCategoryEnabled(key)) return false;
+		return !mCategoryOrder.isEmpty();
+	}
+
 	private void toggleSelectAll() {
-		List<String> allKeys = mUnitTypeList.getAllKeys();
-		int numTypes = allKeys.size();
-		if (mDisabledCategories.size() >= numTypes) {
-			mDisabledCategories.clear();
-		} else {
-			mDisabledCategories.addAll(allKeys);
-		}
+		// Math and trig pages are checkboxes here as well, so they take part.
+		boolean enable = allCategoriesDisabled();
 		mSyncing = true;
-		for (Map.Entry<String, CheckBox> entry : mCategoryCheckboxes.entrySet()) {
-			boolean enabled = !mDisabledCategories.contains(entry.getKey());
-			entry.getValue().setChecked(enabled);
+		for (String key : mCategoryOrder) {
+			if (MathFunctions.isMathPageKey(key)) {
+				setMathPageEnabled(key, enable);
+			} else if (enable) {
+				mDisabledCategories.remove(key);
+			} else {
+				mDisabledCategories.add(key);
+			}
+			CheckBox box = mCategoryCheckboxes.get(key);
+			if (box != null) box.setChecked(enable);
 		}
 		mSyncing = false;
 		for (String key : mCategoryContainers.keySet()) updateCategoryVisibility(key);
@@ -730,8 +744,7 @@ public class UnitSelectorDialogBuilder {
 	}
 
 	private void updateSelectToggleIcon() {
-		int numTypes = mUnitTypeList.getAllKeys().size();
-		if (mDisabledCategories.size() >= numTypes && numTypes > 0) {
+		if (allCategoriesDisabled()) {
 			// Empty box: tapping selects every category.
 			mSelectToggleBtn.setImageResource(R.drawable.ic_select_all);
 			mSelectToggleBtn.setContentDescription(mContext.getString(R.string.unit_selector_select_all));
