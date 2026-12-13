@@ -33,6 +33,20 @@ public class ConvertButton extends SecondaryTextButton {
 	//onDraw uses exactly what layoutTextDivided measured at the current size
 	private float mDividedTextSize = 0f;
 
+	/**
+	 * The "more units" key shows a single ellipsis, which looks tiny at the
+	 * regular key size, so it is drawn 45% larger.
+	 */
+	private float sizeFactor() {
+		CharSequence cs = getText();
+		return cs != null && cs.toString().trim().equals("\u2026") ? 1.45f : 1f;
+	}
+
+	private float designTextSize() {
+		return (mDesignTextSize > 0 ? mDesignTextSize : getPaint().getTextSize())
+				  * sizeFactor();
+	}
+
 	public ConvertButton(Context context, AttributeSet attrs) {
 		super(context, attrs);
 		mArrowText = getResources().getString(R.string.convert_arrow);
@@ -106,7 +120,7 @@ public class ConvertButton extends SecondaryTextButton {
 		if (getWidth() <= 0 || getHeight() <= 0) return;
 
 		Paint paint = getPaint();
-		float baseSize = mDesignTextSize > 0 ? mDesignTextSize : paint.getTextSize();
+		float baseSize = designTextSize();
 		paint.setTextSize(baseSize);
 		float unitWidth = paint.measureText(unitText);
 		float arrowWidth = hasArrow ? paint.measureText(mArrowText) : 0f;
@@ -231,7 +245,7 @@ public class ConvertButton extends SecondaryTextButton {
 			//the unit glyphs left or right
 			Paint paint = getPaint();
 			paint.setColor(getCurrentTextColor());
-			paint.setTextSize(mDesignTextSize > 0 ? mDesignTextSize : paint.getTextSize());
+			paint.setTextSize(designTextSize());
 			String unitText = text.substring(text.indexOf(mArrowText) + mArrowText.length());
 			float unitWidth = paint.measureText(unitText);
 			float arrowWidth = paint.measureText(mArrowText);
@@ -247,7 +261,7 @@ public class ConvertButton extends SecondaryTextButton {
 			//no arrow: center the unit text directly
 			Paint paint = getPaint();
 			paint.setColor(getCurrentTextColor());
-			paint.setTextSize(mDesignTextSize > 0 ? mDesignTextSize : paint.getTextSize());
+			paint.setTextSize(designTextSize());
 			float textWidth = paint.measureText(text);
 			float textX = (getWidth() - textWidth) / 2;
 			float textY = (getHeight() - paint.ascent() - paint.descent()) / 2;

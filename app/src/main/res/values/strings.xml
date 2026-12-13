@@ -45,7 +45,7 @@
    <string name="first_convert_message">Now tap the desired unit to perform conversion.</string>
    <string name="first_convert_message_no_numbers">Now enter some numbers and tap the desired unit to perform conversion.</string>
 
-   <string name="more_button">&#8594;</string>
+   <string name="more_button">&#8230;</string>
    <string name="more_button_search_hint">Find unit</string>
    <string name="more_button_custom_unit">Create Custom Unit</string>
    <string name="select_unit">Select a unit:</string>

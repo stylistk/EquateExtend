@@ -268,7 +268,12 @@ public class ViewUtils {
 			// Plain 1-2dp divider views (the platform ones between the
 			// content and the title or button bar) read as yellow lines on
 			// the amber dialog.  Hide them, as the historical USD dialog did.
-			hideThinDividers(decor, dpToPx(c, 2));
+			final int thin = dpToPx(c, 2);
+			hideThinDividers(decor, thin);
+			// Chrome can be added after the first layout (button bars, list
+			// footers), so keep sweeping on later passes as well.
+			decor.addOnLayoutChangeListener((v, left, top, right, bottom,
+					  oldLeft, oldTop, oldRight, oldBottom) -> hideThinDividers(decor, thin));
 		});
 	}
 
