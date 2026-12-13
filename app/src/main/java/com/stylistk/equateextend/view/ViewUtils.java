@@ -312,8 +312,16 @@ public class ViewUtils {
 			// background of its own.
 			if (root instanceof android.widget.ListView || root.getBackground() == null)
 				root.setBackgroundColor(DIALOG_BACKGROUND);
-			root.setVerticalFadingEdgeEnabled(true);
-			root.setFadingEdgeLength(dpToPx(c, 16));
+			// The platform fading edge paints a translucent band of the
+			// background colour over the rows, which reads as a thin yellow
+			// line on the amber dialogs.  Lists fade their rows instead;
+			// other scrollers keep the normal fading edge.
+			if (root instanceof android.widget.ListView) {
+				ListFade.install((android.widget.ListView) root);
+			} else {
+				root.setVerticalFadingEdgeEnabled(true);
+				root.setFadingEdgeLength(dpToPx(c, 16));
+			}
 			root.setHorizontalFadingEdgeEnabled(false);
 			root.setHorizontalScrollBarEnabled(false);
 			// The overscroll glow is tinted amber and reads as a yellow line

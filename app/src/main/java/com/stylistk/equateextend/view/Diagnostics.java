@@ -117,9 +117,13 @@ final class Diagnostics {
 							  .append(" textSize=").append(fmt(tv.getTextSize()))
 							  .append(" measure=").append(fmt(tv.getPaint().measureText(text)));
 					Drawable bg = tv.getBackground();
-					if (bg != null)
+					if (bg != null) {
+						android.graphics.Rect bgPad = new android.graphics.Rect();
+						boolean hasPad = bg.getPadding(bgPad);
 						sb.append(" bg=").append(bg.getClass().getSimpleName())
-								  .append(" bgBounds=").append(bg.getBounds().toShortString());
+								  .append(" bgBounds=").append(bg.getBounds().toShortString())
+								  .append(" bgPad=").append(hasPad ? bgPad.toShortString() : "none");
+					}
 					if (v.getTranslationX() != 0f || v.getTranslationY() != 0f)
 						sb.append(" translation=").append(fmt(v.getTranslationX())).append(',')
 								  .append(fmt(v.getTranslationY()));

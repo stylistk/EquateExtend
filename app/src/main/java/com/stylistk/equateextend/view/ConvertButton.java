@@ -65,9 +65,21 @@ public class ConvertButton extends SecondaryTextButton {
 	 */
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-		int size = Math.min(getMeasuredWidth(), getMeasuredHeight());
-		setMeasuredDimension(size, size);
+		// Measure at the final square size in the first place.  Forcing the
+		// measured dimension after super.onMeasure() left the TextView's
+		// internal Layout as wide as the whole cell, so a centred label was
+		// laid out for a wider box than the key and drifted sideways on the
+		// device whenever the cell was much wider than it was tall.
+		int w = MeasureSpec.getSize(widthMeasureSpec);
+		int h = MeasureSpec.getSize(heightMeasureSpec);
+		int size = Math.min(w, h);
+		if (size > 0) {
+			super.onMeasure(
+					  MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY),
+					  MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY));
+		} else {
+			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		}
 	}
 
 	/**
@@ -140,7 +152,7 @@ public class ConvertButton extends SecondaryTextButton {
 		//is placed just before it.  Centering the composition instead of the unit
 		//text alone keeps the glyphs at the same X whether the arrow is shown or
 		//hidden, eliminating the horizontal drift.
-		mTextX = (getWidth() - unitWidth + arrowWidth + gap) / 2;
+		mTextX = (getWidth() - unitWidth + (hasArrow ? arrowWidth + gap : 0f)) / 2;
 		mTextY = (getHeight() - paint.ascent() - paint.descent()) / 2;
 
 		if (hasArrow){
@@ -194,8 +206,13 @@ public class ConvertButton extends SecondaryTextButton {
 		}
 		mDividedTextSize = textSize;
 
-		mTopTextX = (getWidth() - topTextWidth + arrowWidth) / 2;
-		mBotTextX = (getWidth() - botTextWidth + arrowWidth) / 2;
+		// When an arrow is shown the two halves share the arrow+widest-half
+		// composition, so both use maxWidth.  Without an arrow each half is
+		// centred on its own width.
+		float topCentre = arrowWidth > 0 ? maxWidth : topTextWidth;
+		float botCentre = arrowWidth > 0 ? maxWidth : botTextWidth;
+		mTopTextX = (getWidth() - topCentre + arrowWidth) / 2;
+		mBotTextX = (getWidth() - botCentre + arrowWidth) / 2;
 
 		mTopTextY = (getHeight()) / 2 - paint.descent();
 		mBotTextY = (getHeight()) / 2 - paint.ascent() * 4 / 5;
