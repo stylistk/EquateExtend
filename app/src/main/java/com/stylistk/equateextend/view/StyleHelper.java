@@ -101,6 +101,7 @@ public final class StyleHelper {
 	// ------------------------------------------------------------------
 
 	public static void applyActivity(Activity activity) {
+		Diagnostics.scheduleKeyGeometry(activity.findViewById(android.R.id.content));
 		if (isEdge(activity)) {
 			styleKeypad(activity);
 			View content = activity.findViewById(android.R.id.content);
@@ -260,6 +261,7 @@ public final class StyleHelper {
 		// Both styles share the same press highlight per theme.
 		styleDialogButtons(w.getDecorView());
 		registerDialog(dialog);
+		Diagnostics.probeDialog(dialog);
 	}
 
 	/**

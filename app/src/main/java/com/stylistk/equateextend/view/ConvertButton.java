@@ -34,12 +34,12 @@ public class ConvertButton extends SecondaryTextButton {
 	private float mDividedTextSize = 0f;
 
 	/**
-	 * The "more units" key shows a single ellipsis, which looks tiny at the
+	 * The "more units" key shows a row of bullets, which looks tiny at the
 	 * regular key size, so it is drawn 45% larger.
 	 */
 	private float sizeFactor() {
 		CharSequence cs = getText();
-		return cs != null && cs.toString().trim().equals("\u2026") ? 1.45f : 1f;
+		return cs != null && cs.toString().trim().equals("\u2022\u2022\u2022") ? 1.45f : 1f;
 	}
 
 	private float designTextSize() {
@@ -210,6 +210,19 @@ public class ConvertButton extends SecondaryTextButton {
 			mSecondaryPaint.setTextSize(mSecondaryTextSize);
 	}
 
+
+	@Override
+	String geometryBranch() {
+		CharSequence cs = getText();
+		String t = cs == null ? "" : cs.toString();
+		if (t.contains("/"))
+			return "divided topX=" + mTopTextX + " botX=" + mBotTextX
+					  + " topY=" + mTopTextY + " botY=" + mBotTextY
+					  + " divSize=" + mDividedTextSize;
+		if (mArrowText != null && t.contains(mArrowText))
+			return "arrow arrowX=" + mArrowTextX;
+		return "plain";
+	}
 
 	/**
 	 * Overloaded method, will be called by onDraw in SecondaryTextButton

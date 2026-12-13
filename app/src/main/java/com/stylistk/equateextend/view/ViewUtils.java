@@ -284,6 +284,7 @@ public class ViewUtils {
 		for (int i = group.getChildCount() - 1; i >= 0; i--) {
 			View child = group.getChildAt(i);
 			if (child.getVisibility() != View.VISIBLE) continue;
+			Diagnostics.logThinCandidate(child, group);
 			if (child.getHeight() > 0 && child.getHeight() <= maxHeightPx) {
 				// A divider is sometimes wrapped in a one-line FrameLayout,
 				// so containers count too as long as they are this thin.
