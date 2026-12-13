@@ -152,10 +152,11 @@ public class UnitSearchDialogBuilder {
 		LinearLayout layout = new LinearLayout(context);
 		layout.setOrientation(LinearLayout.VERTICAL);
 		int pad = ViewUtils.dpToPx(context, 24);
-		layout.setPadding(pad, pad, pad, pad);
-		// Keep the scroll indicator clear of the dialog's 36dp corner: at
-		// 24dp it ran past the rounded bottom corner as a straight line.
-		listView.setPadding(0, 0, ViewUtils.dpToPx(context, 12), 0);
+		// The list spans the dialog so its scroll indicator sits at the edge;
+		// the search row keeps the horizontal padding for itself.  The row
+		// layout pads the name and the abbreviation equally.
+		layout.setPadding(0, pad, 0, pad);
+		searchRow.setPadding(pad, 0, pad, 0);
 		layout.addView(searchRow);
 		layout.addView(listView);
 		builder.setView(layout);

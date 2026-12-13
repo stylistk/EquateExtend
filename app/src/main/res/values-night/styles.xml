@@ -15,7 +15,7 @@
       <item name="android:textColorAlertDialogListItem">#000000</item>
       <!-- Dark theme keeps the dim behind dialogs. -->
       <item name="android:backgroundDimEnabled">true</item>
-      <!-- Same soft window shadow as the light theme. -->
-      <item name="android:windowElevation">10dp</item>
+      <!-- Same shadowless window as the light theme. -->
+      <item name="android:windowElevation">0dp</item>
    </style>
 </resources>

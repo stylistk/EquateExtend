@@ -217,8 +217,6 @@ public class UnitSelectorDialogBuilder {
 		// Scrollable category list
 		ScrollView scrollView = new ScrollView(mContext);
 		scrollView.setFillViewport(true);
-		// Same 36dp clearance for the indicator at the rounded corner.
-		scrollView.setPadding(0, 0, dp(20), 0);
 		ViewUtils.applyThinScrollbar(scrollView, mContext, ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
 		scrollView.setScrollbarFadingEnabled(true);
 		mRoot = new LinearLayout(mContext);
