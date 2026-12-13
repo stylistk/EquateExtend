@@ -326,7 +326,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             header.setTextSize(24);
             header.setTypeface(null, android.graphics.Typeface.BOLD);
             header.setTextColor(android.graphics.Color.BLACK);
-            header.setPadding(ViewUtils.dpToPx(getActivity(), 12), 0, side, 0);
+            header.setPadding(0, 0, side, 0);
             root.addView(header);
 
             final ListView yearList = new ListView(getActivity());
@@ -426,7 +426,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             StyleHelper.applyDialog(dialog);
             // Same width rule as the other dialogs: screen minus the side
             // margin, capped so landscape does not stretch it edge to edge.
-            ViewUtils.applyDialogSideMargin(dialog, getActivity(), 36);
+            ViewUtils.applyDialogSideMargin(dialog, getActivity(), 60);
             // Open with the active year centered in the list.
             yearList.post(() -> {
                 int offset = Math.max(0, (listHeight - rowHeight) / 2);

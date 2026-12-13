@@ -205,7 +205,7 @@ public class UnitSelectorDialogBuilder {
 		searchRow.addView(mSearchBox);
 
 		mSelectToggleBtn = new ImageView(mContext);
-		mSelectToggleBtn.setPadding(dp(8), dp(4), dp(2), dp(4));
+		mSelectToggleBtn.setPadding(dp(8), dp(4), dp(4), dp(4));
 		mSelectToggleBtn.setOnClickListener(v -> toggleSelectAll());
 
 		// Expand/collapse all, using the familiar chevron pair.

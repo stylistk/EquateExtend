@@ -864,10 +864,15 @@ public class CalcActivity extends AppCompatActivity
 		Calculator.CalculatorResultFlags flags = mCalc.parseKeyPressed(keyPressed);
 
 		if (flags.createDiffUnitDialog){
-			new AlertDialog.Builder(this, R.style.AppTheme_Dialog)
+			AlertDialog diffDialog = new AlertDialog.Builder(this, R.style.AppTheme_Dialog)
 					  .setMessage(getText(R.string.click_another_unit))
 					  .setPositiveButton(android.R.string.ok, null) //null cancels dialog
-					  .show();
+					  .create();
+			diffDialog.show();
+			// Apply the visual style and sizing like every other dialog, or
+			// Edge keeps the rounded Material background.
+			StyleHelper.applyDialog(diffDialog);
+			ViewUtils.applyDialogSideMargin(diffDialog, this, 24);
 		}
 
 		//update the result list and do it with the normal scroll (not fast)

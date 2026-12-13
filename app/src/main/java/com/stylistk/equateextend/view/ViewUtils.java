@@ -302,7 +302,7 @@ public class ViewUtils {
 			if (root.getBackground() == null)
 				root.setBackgroundColor(DIALOG_BACKGROUND);
 			root.setVerticalFadingEdgeEnabled(true);
-			root.setFadingEdgeLength(dpToPx(c, 32));
+			root.setFadingEdgeLength(dpToPx(c, 16));
 			root.setHorizontalFadingEdgeEnabled(false);
 			root.setHorizontalScrollBarEnabled(false);
 			// The overscroll glow is tinted amber and reads as a yellow line
