@@ -61,6 +61,9 @@ public class ViewUtils {
 	public static final int DIALOG_SCROLLBAR_COLOR = 0x55333333;
 	public static final float DIALOG_SCROLLBAR_WIDTH_DP = 2.5f;
 
+	/** Background every dialog is painted with (light and dark themes). */
+	public static final int DIALOG_BACKGROUND = 0xFFFFBB00;
+
 	/**
 	 * Style an EditText as the search field used by the Unit View and Change
 	 * Currency dialogs.  Both dialogs call this so the hint, cursor, text and
@@ -262,7 +265,26 @@ public class ViewUtils {
 				w.setAttributes(attrs);
 			}
 			styleScrollbars(decor, c);
+			// Plain 1-2dp divider views (the platform ones between the
+			// content and the title or button bar) read as yellow lines on
+			// the amber dialog.  Hide them, as the historical USD dialog did.
+			hideThinDividers(decor, dpToPx(c, 2));
 		});
+	}
+
+	/** Hide plain divider views no taller than {@code maxHeightPx}. */
+	private static void hideThinDividers(View root, int maxHeightPx) {
+		if (!(root instanceof ViewGroup)) return;
+		ViewGroup group = (ViewGroup) root;
+		for (int i = group.getChildCount() - 1; i >= 0; i--) {
+			View child = group.getChildAt(i);
+			if (child instanceof ViewGroup) {
+				hideThinDividers(child, maxHeightPx);
+			} else if (child.getVisibility() == View.VISIBLE
+					  && child.getHeight() > 0 && child.getHeight() <= maxHeightPx) {
+				child.setVisibility(View.GONE);
+			}
+		}
 	}
 
 	/**
@@ -273,10 +295,14 @@ public class ViewUtils {
 	public static void styleScrollbars(View root, Context c) {
 		if (root == null || c == null) return;
 		if (isScrollable(root)) {
-			// No fading edges: they paint as a thin light line at the top and
-			// bottom of the list instead of a fade.  No horizontal bar either,
-			// since dialog content only scrolls vertically.
-			root.setVerticalFadingEdgeEnabled(false);
+			// Fade rows out at both ends while there is more beyond them.
+			// The fading edge is painted with the view's solid colour, so
+			// give the scroller the dialog background first: otherwise it
+			// fades to white and reads as a white line on the amber dialog.
+			if (root.getBackground() == null)
+				root.setBackgroundColor(DIALOG_BACKGROUND);
+			root.setVerticalFadingEdgeEnabled(true);
+			root.setFadingEdgeLength(dpToPx(c, 24));
 			root.setHorizontalFadingEdgeEnabled(false);
 			root.setHorizontalScrollBarEnabled(false);
 			// The overscroll glow is tinted amber and reads as a yellow line

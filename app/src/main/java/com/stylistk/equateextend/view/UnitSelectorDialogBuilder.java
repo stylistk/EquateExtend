@@ -185,6 +185,9 @@ public class UnitSelectorDialogBuilder {
 		LinearLayout searchRow = new LinearLayout(mContext);
 		searchRow.setOrientation(LinearLayout.HORIZONTAL);
 		searchRow.setGravity(Gravity.CENTER_VERTICAL);
+		// The outer layout has no right padding (the list needs the edge), so
+		// the search row keeps its own: the toggle icons stay 24dp in.
+		searchRow.setPadding(0, 0, dp(16), 0);
 
 		ImageView searchIcon = new ImageView(mContext);
 		searchIcon.setImageResource(R.drawable.ic_search_white);
@@ -316,7 +319,7 @@ public class UnitSelectorDialogBuilder {
 			grip.setText("\u283F");
 			grip.setTextSize(20);
 			grip.setTextColor(0xFF444444);
-			grip.setPadding(dp(2), 0, dp(10), 0);
+			grip.setPadding(0, 0, dp(10), 0);
 			grip.setContentDescription("Reorder " + typeName);
 			categoryRow.addView(grip);
 
@@ -399,7 +402,7 @@ public class UnitSelectorDialogBuilder {
 		grip.setText("\u283F");
 		grip.setTextSize(20);
 		grip.setTextColor(0xFF444444);
-		grip.setPadding(dp(2), 0, dp(10), 0);
+		grip.setPadding(0, 0, dp(10), 0);
 		grip.setContentDescription("Reorder " + title);
 		row.addView(grip);
 
