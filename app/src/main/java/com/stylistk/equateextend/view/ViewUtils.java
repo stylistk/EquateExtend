@@ -284,8 +284,9 @@ public class ViewUtils {
 			// The fading edge is painted with the view's solid colour, so
 			// give the scroller the dialog background first: otherwise it
 			// fades to white and reads as a white line on the amber dialog.
-			if (root.getBackground() == null)
-				root.setBackgroundColor(DIALOG_BACKGROUND);
+			// Force it even when the scroller already has a background: a
+			// white background is what made the fade read as a white line.
+			root.setBackgroundColor(DIALOG_BACKGROUND);
 			root.setVerticalFadingEdgeEnabled(true);
 			root.setFadingEdgeLength(dpToPx(c, 24));
 			root.setHorizontalFadingEdgeEnabled(false);

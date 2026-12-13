@@ -290,9 +290,9 @@ public final class StyleHelper {
 	public static void applyButtonHighlight(View v) {
 		if (v == null) return;
 		Context c = v.getContext();
-		// 10% matches the platform ripple in light mode; dark uses the deeper
-		// Edge tint, which is what the light-on-amber Material ripple lacked.
-		int color = ThemeHelper.isLight(c) ? 0x1A000000 : 0x33000000;
+		// Light mode lifts the button with a white wash; dark mode uses the
+		// deeper black tint so both styles match in each theme.
+		int color = ThemeHelper.isLight(c) ? 0x33FFFFFF : 0x33000000;
 		if (isEdge(c)) {
 			RippleDrawable ripple = new RippleDrawable(
 					  ColorStateList.valueOf(color), null, chamfer(c, Color.WHITE));

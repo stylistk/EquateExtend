@@ -447,7 +447,7 @@ public class CalcActivity extends AppCompatActivity
 			// In light mode the main screen is veiled white instead of being
 			// darkened, so the whole surface stays light behind the drawer.
 			((DrawerLayout) drawerRoot).setScrimColor(
-					  ThemeHelper.isLight(this) ? 0x40FFFFFF : 0x99000000);
+					  ThemeHelper.isLight(this) ? 0x66FFFFFF : 0x99000000);
 		}
 
 		//either get old calc or create a new one
