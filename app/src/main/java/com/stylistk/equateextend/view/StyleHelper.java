@@ -260,6 +260,88 @@ public final class StyleHelper {
 		// Both styles share the same press highlight per theme.
 		styleDialogButtons(w.getDecorView());
 		registerDialog(dialog);
+		installLightScrim(dialog);
+	}
+
+	// ------------------------------------------------------------------
+	// Light-theme dialog scrim
+	// ------------------------------------------------------------------
+
+	/** Same white veil the drawer lays over the screen in light themes. */
+	private static final int LIGHT_DIALOG_SCRIM = 0x66FFFFFF;
+
+	private static final java.util.WeakHashMap<Activity, Integer> sScrimCount =
+			  new java.util.WeakHashMap<>();
+	private static final java.util.WeakHashMap<Activity, View> sScrimViews =
+			  new java.util.WeakHashMap<>();
+	private static final java.util.WeakHashMap<View, Boolean> sScrimmedDecors =
+			  new java.util.WeakHashMap<>();
+
+	/**
+	 * In light themes the drawer lightens the screen with a white veil
+	 * instead of darkening it.  Dialogs get the same veil: the platform dim
+	 * is switched off and a white overlay is drawn in the activity behind
+	 * the dialog, so the main screen stays light instead of turning grey.
+	 */
+	private static void installLightScrim(final Dialog dialog) {
+		if (!ThemeHelper.isLight(dialog.getContext())) return;
+		Window w = dialog.getWindow();
+		if (w == null) return;
+		w.setDimAmount(0f);
+		final Activity activity = activityOf(dialog.getContext());
+		if (activity == null) return;
+		final View decor = w.getDecorView();
+		decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+			@Override
+			public void onViewAttachedToWindow(View v) {
+				if (sScrimmedDecors.put(decor, Boolean.TRUE) == null) addScrim(activity);
+			}
+
+			@Override
+			public void onViewDetachedFromWindow(View v) {
+				if (sScrimmedDecors.remove(decor) != null) removeScrim(activity);
+			}
+		});
+		if (decor.isAttachedToWindow() && sScrimmedDecors.put(decor, Boolean.TRUE) == null)
+			addScrim(activity);
+	}
+
+	private static void addScrim(Activity activity) {
+		Integer n = sScrimCount.get(activity);
+		int count = n == null ? 0 : n;
+		sScrimCount.put(activity, count + 1);
+		if (count > 0) return;
+		View content = activity.findViewById(android.R.id.content);
+		if (!(content instanceof ViewGroup)) return;
+		View scrim = new View(activity);
+		scrim.setBackgroundColor(LIGHT_DIALOG_SCRIM);
+		((ViewGroup) content).addView(scrim, new android.widget.FrameLayout.LayoutParams(
+				  ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+		sScrimViews.put(activity, scrim);
+	}
+
+	private static void removeScrim(Activity activity) {
+		Integer n = sScrimCount.get(activity);
+		int count = n == null ? 0 : n;
+		if (count > 1) {
+			sScrimCount.put(activity, count - 1);
+			return;
+		}
+		sScrimCount.remove(activity);
+		View scrim = sScrimViews.remove(activity);
+		if (scrim != null && scrim.getParent() instanceof ViewGroup)
+			((ViewGroup) scrim.getParent()).removeView(scrim);
+	}
+
+	/** Unwrap the Activity from a dialog's themed context. */
+	private static Activity activityOf(Context c) {
+		while (c instanceof android.content.ContextWrapper) {
+			if (c instanceof Activity) return (Activity) c;
+			Context base = ((android.content.ContextWrapper) c).getBaseContext();
+			if (base == null || base == c) break;
+			c = base;
+		}
+		return c instanceof Activity ? (Activity) c : null;
 	}
 
 	/**

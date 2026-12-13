@@ -114,6 +114,8 @@ public class CalcActivity extends AppCompatActivity
 
 	};
 	private Context mAppContext;  //used for toasts and the like
+	private int mStatusBarInset;
+	private int mHeaderBaseTop = -1;
 
 	private ResultListFragment mResultListFrag;   //scroll-able history
 	private EditTextDisplay mDisplay;      //main display
@@ -397,9 +399,32 @@ public class CalcActivity extends AppCompatActivity
 		if (contentRoot != null) {
 			ViewCompat.setOnApplyWindowInsetsListener(contentRoot, (v, insets) -> {
 				Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-				// Left/right matter in landscape: with button navigation the
-				// bar sits on one side, so keep the content clear of it.
-				v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+				mStatusBarInset = bars.top;
+				// The calculator keeps its controls clear of the bars.
+				View drawer = findViewById(R.id.drawer_layout);
+				if (drawer instanceof ViewGroup && ((ViewGroup) drawer).getChildCount() > 0) {
+					View main = ((ViewGroup) drawer).getChildAt(0);
+					main.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+				}
+				// The sidebar itself runs under the status and navigation
+				// bars: its background fills the whole window while the
+				// header text and the bottom settings stay clear of them.
+				View nav = findViewById(R.id.nav_container);
+				if (nav != null) nav.setPadding(bars.left, 0, 0, bars.bottom);
+				View header = findViewById(R.id.nav_header);
+				if (header != null) {
+					if (mHeaderBaseTop < 0) mHeaderBaseTop = header.getPaddingTop();
+					header.setPadding(header.getPaddingLeft(), mHeaderBaseTop + bars.top,
+							  header.getPaddingRight(), header.getPaddingBottom());
+				}
+				if (mRefreshIcon != null) {
+					ViewGroup.LayoutParams lp = mRefreshIcon.getLayoutParams();
+					if (lp instanceof FrameLayout.LayoutParams) {
+						((FrameLayout.LayoutParams) lp).topMargin = bars.top;
+						mRefreshIcon.setLayoutParams(lp);
+					}
+				}
+				v.setPadding(0, 0, 0, 0);
 				return WindowInsetsCompat.CONSUMED;
 			});
 		}
@@ -417,9 +442,12 @@ public class CalcActivity extends AppCompatActivity
 		FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(
 				ViewUtils.dpToPx(this, 50), ViewUtils.dpToPx(this, 50));
 		iconParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+		iconParams.topMargin = mStatusBarInset;
 		// Add it to the activity content, not the DrawerLayout: as a drawer
 		// child it could win the drawer's touch test and swallow menu taps.
 		((ViewGroup) findViewById(android.R.id.content)).addView(mRefreshIcon, iconParams);
+		if (contentRoot != null)
+			contentRoot.post(() -> ViewCompat.requestApplyInsets(contentRoot));
 
 		mTouchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
 		mRefreshThreshold = ViewUtils.dpToPx(this, 120);
