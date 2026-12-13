@@ -284,7 +284,6 @@ public class ViewUtils {
 		for (int i = group.getChildCount() - 1; i >= 0; i--) {
 			View child = group.getChildAt(i);
 			if (child.getVisibility() != View.VISIBLE) continue;
-			Diagnostics.logThinCandidate(child, group);
 			if (child.getHeight() > 0 && child.getHeight() <= maxHeightPx) {
 				// A divider is sometimes wrapped in a one-line FrameLayout,
 				// so containers count too as long as they are this thin.
@@ -317,13 +316,20 @@ public class ViewUtils {
 			// line on the amber dialogs.  Lists fade their rows instead;
 			// other scrollers keep the normal fading edge.
 			if (root instanceof android.widget.ListView) {
-				ListFade.install((android.widget.ListView) root);
+				android.widget.ListView list = (android.widget.ListView) root;
+				list.setSelector(new ColorDrawable(Color.TRANSPARENT));
+				ListFade.install(list);
 			} else {
 				root.setVerticalFadingEdgeEnabled(true);
 				root.setFadingEdgeLength(dpToPx(c, 16));
 			}
 			root.setHorizontalFadingEdgeEnabled(false);
 			root.setHorizontalScrollBarEnabled(false);
+			// The platform scroll indicator is a light 1dp band drawn at the
+			// top and bottom of a scrollable view.  On the amber dialogs it
+			// reads as the thin yellow line, and the row fade already shows
+			// that there is more content.
+			if (android.os.Build.VERSION.SDK_INT >= 23) root.setScrollIndicators(0);
 			// The overscroll glow is tinted amber and reads as a yellow line
 			// at the top or bottom while dragging past the end.
 			root.setOverScrollMode(View.OVER_SCROLL_NEVER);

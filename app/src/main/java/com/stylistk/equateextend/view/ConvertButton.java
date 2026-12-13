@@ -228,19 +228,6 @@ public class ConvertButton extends SecondaryTextButton {
 	}
 
 
-	@Override
-	String geometryBranch() {
-		CharSequence cs = getText();
-		String t = cs == null ? "" : cs.toString();
-		if (t.contains("/"))
-			return "divided topX=" + mTopTextX + " botX=" + mBotTextX
-					  + " topY=" + mTopTextY + " botY=" + mBotTextY
-					  + " divSize=" + mDividedTextSize;
-		if (mArrowText != null && t.contains(mArrowText))
-			return "arrow arrowX=" + mArrowTextX;
-		return "plain";
-	}
-
 	/**
 	 * Overloaded method, will be called by onDraw in SecondaryTextButton
 	 */

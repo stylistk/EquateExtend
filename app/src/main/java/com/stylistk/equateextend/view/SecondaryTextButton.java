@@ -161,12 +161,6 @@ class SecondaryTextButton extends Button {
 	}
 
 
-	/** Which centring branch drew this key; used only by Diagnostics. */
-	String geometryBranch() {
-		return "plain";
-	}
-
-
 	/**
 	 * Calculate where to put secondary text
 	 * This method should get overridden to change text location
