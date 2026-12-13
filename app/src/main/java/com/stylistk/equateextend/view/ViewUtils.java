@@ -299,7 +299,10 @@ public class ViewUtils {
 			// The fading edge is painted with the view's solid colour, so
 			// give the scroller the dialog background first: otherwise it
 			// fades to white and reads as a white line on the amber dialog.
-			if (root.getBackground() == null)
+			// ListViews always get it (they never reach the dialog corners),
+			// which is the only way to recolour a list that already has a
+			// background of its own.
+			if (root instanceof android.widget.ListView || root.getBackground() == null)
 				root.setBackgroundColor(DIALOG_BACKGROUND);
 			root.setVerticalFadingEdgeEnabled(true);
 			root.setFadingEdgeLength(dpToPx(c, 16));
@@ -843,7 +846,9 @@ public class ViewUtils {
 	}
 
 	private static void showOverlayToast(Activity activity, CharSequence text, int durationMs) {
-		ViewGroup root = sOverlayRoot == null ? null : sOverlayRoot.get();
+		// Prefer the topmost dialog's window: the activity content is behind
+		// any dialog, so a toast added there would be hidden.
+		ViewGroup root = StyleHelper.topDialogContent();
 		if (root == null) {
 			View content = activity.findViewById(android.R.id.content);
 			if (content instanceof ViewGroup) root = (ViewGroup) content;
@@ -871,7 +876,7 @@ public class ViewUtils {
 		// A soft shadow keeps the pill readable when it floats over a
 		// saturated dialog background such as the amber drawer header.
 		if (android.os.Build.VERSION.SDK_INT >= 21)
-			tv.setElevation(dpToPx(activity, 8));
+			tv.setElevation(dpToPx(activity, 12));
 
 		// Stack toasts above the ones already on screen, 6dp apart, and let
 		// simultaneous ones appear 300ms after each other.

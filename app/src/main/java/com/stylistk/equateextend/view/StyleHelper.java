@@ -259,6 +259,38 @@ public final class StyleHelper {
 		}
 		// Both styles share the same press highlight per theme.
 		styleDialogButtons(w.getDecorView());
+		registerDialog(dialog);
+	}
+
+	/**
+	 * Dialogs currently on screen, newest last.  The overlay toast uses it so
+	 * it can attach to the top dialog's window and draw above it instead of
+	 * behind it.  Weak, so a dismissed dialog can be collected.
+	 */
+	private static final java.util.List<java.lang.ref.WeakReference<Dialog>>
+			  sOpenDialogs = new java.util.ArrayList<>();
+
+	private static void registerDialog(Dialog dialog) {
+		for (int i = sOpenDialogs.size() - 1; i >= 0; i--) {
+			Dialog d = sOpenDialogs.get(i).get();
+			if (d == null || d == dialog || !d.isShowing()) sOpenDialogs.remove(i);
+		}
+		sOpenDialogs.add(new java.lang.ref.WeakReference<>(dialog));
+	}
+
+	/** Content view of the topmost showing dialog, or null when none is. */
+	public static ViewGroup topDialogContent() {
+		for (int i = sOpenDialogs.size() - 1; i >= 0; i--) {
+			Dialog d = sOpenDialogs.get(i).get();
+			if (d == null || !d.isShowing()) {
+				sOpenDialogs.remove(i);
+				continue;
+			}
+			View decor = d.getWindow() != null ? d.getWindow().getDecorView() : null;
+			View content = decor != null ? decor.findViewById(android.R.id.content) : null;
+			if (content instanceof ViewGroup) return (ViewGroup) content;
+		}
+		return null;
 	}
 
 	/**
