@@ -119,12 +119,20 @@ public abstract class Unit  /*implements JsonSerializer<Unit>, JsonDeserializer<
 	// words the unit names use.  Only these keep a capital in history text.
 	private static final Set<String> COUNTRY_WORDS = new HashSet<>();
 	private static final Set<String> COUNTRY_ACRONYMS = new HashSet<>();
+	// Connecting words inside country names ("Republic of ...", "Trinidad and
+	// Tobago") must not turn into capitals in unit names such as
+	// "speed of sound" or "inches of mercury".
+	private static final Set<String> STOP_WORDS = new HashSet<>();
 
 	static {
+		STOP_WORDS.add("of");
+		STOP_WORDS.add("and");
+		STOP_WORDS.add("the");
 		for (String code : Locale.getISOCountries()) {
 			String country = new Locale("", code).getDisplayCountry(Locale.ENGLISH);
 			for (String word : country.split("[^\\p{L}]+"))
-				if (!word.isEmpty()) COUNTRY_WORDS.add(word.toLowerCase(Locale.US));
+				if (!word.isEmpty() && !STOP_WORDS.contains(word.toLowerCase(Locale.US)))
+					COUNTRY_WORDS.add(word.toLowerCase(Locale.US));
 		}
 		for (String extra : new String[]{"us", "uk", "usa", "uae", "eu",
 				  "british", "swiss", "west"})
@@ -157,6 +165,7 @@ public abstract class Unit  /*implements JsonSerializer<Unit>, JsonDeserializer<
 
 	private static String formatSegment(String original) {
 		String lower = original.toLowerCase(Locale.US);
+		if (STOP_WORDS.contains(lower)) return lower;
 		// Acronyms such as US, UK, CFA or EOS keep their capitals.
 		if (isAcronym(original)) return original.toUpperCase(Locale.US);
 		if (isCountryWord(lower)) {
@@ -177,13 +186,14 @@ public abstract class Unit  /*implements JsonSerializer<Unit>, JsonDeserializer<
 
 	private static boolean isCountryWord(String word) {
 		if (COUNTRY_WORDS.contains(word)) return true;
-		if (word.length() < 4) return false;
+		if (word.length() < 5) return false;
 		// Nationality forms ("Japanese", "Canadian", "Rican") are not in the
-		// country list itself, so accept a long shared prefix.
+		// country list itself, so accept a long shared prefix.  Five letters
+		// keep ordinary words such as "unit" from matching "United".
 		for (String country : COUNTRY_WORDS) {
-			if (country.length() < 4) continue;
+			if (country.length() < 5) continue;
 			int shared = Math.min(6, Math.min(country.length(), word.length()));
-			if (shared >= 4 && word.regionMatches(0, country, 0, shared)) return true;
+			if (shared >= 5 && word.regionMatches(0, country, 0, shared)) return true;
 		}
 		return false;
 	}

@@ -37,4 +37,12 @@ public class UnitDisplayNameTest {
 		assertEquals("El Salvador colon (obsolete)",
 				  Unit.displayLongName("El Salvador Colon (obsolete)"));
 	}
+
+	@Test
+	public void connectingWordsStayLowercase() {
+		assertEquals("speed of sound", Unit.displayLongName("Speed of Sound"));
+		assertEquals("inches of mercury", Unit.displayLongName("Inches of Mercury"));
+		assertEquals("British thermal unit",
+				  Unit.displayLongName("British Thermal Unit"));
+	}
 }
