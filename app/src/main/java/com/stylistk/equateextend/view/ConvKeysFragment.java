@@ -177,9 +177,8 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                                 mSearchDialogBuilder.cancelDialog();
                                 UnitSearchItem selectedItem = mSearchDialogBuilder.getItem(position);
-                                mUnitType.swapUnits(buttonPos, mUnitType
+                                swapUnitAndRefresh(buttonPos, mUnitType
                                           .findButtonPositionforUnitArrayPos(selectedItem.getUnitPosition()));
-                                refreshButtonText(buttonPos);
                             }
                         });
                     }
@@ -187,8 +186,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                         createMoreUnitsDialog(title, new DialogInterface.OnClickListener() {
                             @Override
                             public void onClick(DialogInterface dialog, int item) {
-                                mUnitType.swapUnits(buttonPos, item + mNumConvButtons);
-                                refreshButtonText(buttonPos);
+                                swapUnitAndRefresh(buttonPos, item + mNumConvButtons);
                             }
                         }, null);
                     }
@@ -197,6 +195,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             });
         }
 
+        StyleHelper.applyTree(v);
         return v;
     }
 
@@ -237,6 +236,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
         builder.setNegativeButton(android.R.string.cancel, null);
         AlertDialog alert = builder.create();
         alert.show();
+        StyleHelper.applyDialog(alert);
         if (alert.getListView() != null) alert.getListView().setDividerHeight(0);
         ViewUtils.applyDialogSideMargin(alert, context, 36);
     }
@@ -283,11 +283,13 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             return;
         displayText = textPrefix + displayText;
 
-        if (mUnitType.containsDynamicUnits() && mUnitType.isUpdating())
-            if (mUnitType.isUnitDynamic(buttonPos) && isAdded())
-                displayText = (String) getText(R.string.word_updating);
+        boolean updating = mUnitType.containsDynamicUnits() && mUnitType.isUpdating()
+                && mUnitType.isUnitDynamic(buttonPos) && isAdded();
+        if (updating) displayText = "";
 
         Button button = mConvButton.get(buttonPos);
+        if (button instanceof ConvertButton)
+            ((ConvertButton) button).setUpdating(updating);
         button.setText(displayText);
         button.setHovered(!textPrefix.equals(""));
 
@@ -313,7 +315,12 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             LinearLayout root = new LinearLayout(getActivity());
             root.setOrientation(LinearLayout.VERTICAL);
             int side = ViewUtils.dpToPx(getActivity(), 36);
-            root.setPadding(side, ViewUtils.dpToPx(getActivity(), 16), side,
+            // No right padding: the list reaches the dialog edge so its
+            // scroll indicator sits there like in every other dialog.
+            // 12dp less on the left than the header, so the radios sit closer
+            // to the edge; the header keeps its own 12dp.
+            root.setPadding(ViewUtils.dpToPx(getActivity(), 24),
+                    ViewUtils.dpToPx(getActivity(), 16), 0,
                     ViewUtils.dpToPx(getActivity(), 20));
 
             TextView header = new TextView(getActivity());
@@ -321,6 +328,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             header.setTextSize(24);
             header.setTypeface(null, android.graphics.Typeface.BOLD);
             header.setTextColor(android.graphics.Color.BLACK);
+            header.setPadding(0, 0, side, 0);
             root.addView(header);
 
             final ListView yearList = new ListView(getActivity());
@@ -330,8 +338,7 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             yearList.setPadding(0, ViewUtils.dpToPx(getActivity(), 8), 0, 0);
             yearList.setClipToPadding(false);
             ViewUtils.applyThinScrollbar(yearList, getActivity(),
-                    ViewUtils.SEARCH_LINE_COLOR, 1.25f);
-            ViewUtils.applyFadeEdges(yearList, getActivity());
+                    ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
 
             final android.widget.BaseAdapter adapter = new android.widget.BaseAdapter() {
                 @Override public int getCount() { return years.length; }
@@ -352,7 +359,8 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                         row.setOrientation(LinearLayout.HORIZONTAL);
                         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                         row.setPadding(0, ViewUtils.dpToPx(getActivity(), 8),
-                                0, ViewUtils.dpToPx(getActivity(), 8));
+                                ViewUtils.dpToPx(getActivity(), 36),
+                                ViewUtils.dpToPx(getActivity(), 8));
                         yearText = new TextView(getActivity());
                         yearText.setTextSize(16);
                         yearText.setTextColor(android.graphics.Color.BLACK);
@@ -368,9 +376,15 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                         row.setTag(new View[]{yearText, radio});
                     }
                     yearText.setText(years[position]);
+                    yearText.setTypeface(null, position == selected[0]
+                            ? android.graphics.Typeface.BOLD
+                            : android.graphics.Typeface.NORMAL);
+                    boolean edge = StyleHelper.isEdge(getActivity());
                     radio.setImageResource(position == selected[0]
-                            ? R.drawable.ic_radio_checked_black
-                            : R.drawable.ic_radio_unchecked);
+                            ? (edge ? R.drawable.ic_radio_checked_edge
+                                    : R.drawable.ic_radio_checked_black)
+                            : (edge ? R.drawable.ic_radio_unchecked_edge
+                                    : R.drawable.ic_radio_unchecked));
                     return row;
                 }
             };
@@ -394,8 +408,9 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             cancelButton.setTextColor(android.graphics.Color.BLACK);
             cancelButton.setGravity(android.view.Gravity.END);
             cancelButton.setPadding(0, ViewUtils.dpToPx(getActivity(), 12),
-                    ViewUtils.dpToPx(getActivity(), 8), 0);
+                    side, 0);
             cancelButton.setOnClickListener(v -> dialog.dismiss());
+            StyleHelper.applyButtonHighlight(cancelButton);
             root.addView(cancelButton);
 
             dialog.setContentView(root);
@@ -410,11 +425,15 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
                 }
             });
             dialog.show();
-            Window window = dialog.getWindow();
-            if (window != null) {
-                int width = getResources().getDisplayMetrics().widthPixels - 2 * side;
-                window.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
-            }
+            StyleHelper.applyDialog(dialog);
+            // Same width rule as the other dialogs: screen minus the side
+            // margin, capped so landscape does not stretch it edge to edge.
+            ViewUtils.applyDialogSideMargin(dialog, getActivity(), 60);
+            // Open with the active year centered in the list.
+            yearList.post(() -> {
+                int offset = Math.max(0, (listHeight - rowHeight) / 2);
+                yearList.setSelectionFromTop(Math.max(0, selected[0]), offset);
+            });
         }
         else
             tryConvert(buttonPos);
@@ -481,6 +500,25 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
         }
 
         setSelectedButtonHighlight(false);
+    }
+
+    /**
+     * Swap the units on two keys and redraw every key afterwards.  The
+     * selection highlight belongs to the selected unit's key, and a swap can
+     * move that unit to another key (or into the overflow list), so the old
+     * highlight has to be cleared before redrawing or the key keeps its
+     * accent background while its text turns accent too.
+     */
+    private void swapUnitAndRefresh(int pos1, int pos2) {
+        if (mConvButton == null) return;
+        for (Button b : mConvButton) b.setSelected(false);
+        mUnitType.swapUnits(pos1, pos2);
+        refreshAllButtonsText();
+        // The selected unit is no longer on a visible key: drop the selection.
+        if (mUnitType.isUnitSelected() && mUnitType.getCurrUnitButtonPos() >= mNumConvButtons) {
+            mUnitType.clearUnitSelection();
+            clearButtonSelection();
+        }
     }
 
 

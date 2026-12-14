@@ -125,9 +125,11 @@ public class UnitSearchDialogBuilder {
 		searchRow.setOrientation(LinearLayout.HORIZONTAL);
 		searchRow.setGravity(Gravity.CENTER_VERTICAL);
 		searchRow.addView(searchIcon);
-		searchRow.addView(filterEditText,
-				new LinearLayout.LayoutParams(0,
-						android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+		LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(0,
+				  android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+		// 6dp shorter on the right so the underline stops before the toggles.
+		searchParams.rightMargin = ViewUtils.dpToPx(context, 6);
+		searchRow.addView(filterEditText, searchParams);
 
 		filterEditText.setInputType(InputType.TYPE_CLASS_TEXT);
 		filterEditText.setHint(android.text.TextUtils.concat(" ", hint));
@@ -152,7 +154,11 @@ public class UnitSearchDialogBuilder {
 		LinearLayout layout = new LinearLayout(context);
 		layout.setOrientation(LinearLayout.VERTICAL);
 		int pad = ViewUtils.dpToPx(context, 24);
-		layout.setPadding(pad, pad, pad, pad);
+		// The list spans the dialog so its scroll indicator sits at the edge;
+		// the search row keeps the horizontal padding for itself.  The row
+		// layout pads the name and the abbreviation equally.
+		layout.setPadding(0, pad, 0, pad);
+		searchRow.setPadding(pad, 0, pad, 0);
 		layout.addView(searchRow);
 		layout.addView(listView);
 		builder.setView(layout);
@@ -160,8 +166,8 @@ public class UnitSearchDialogBuilder {
 		// The currency selector is a plain list: no row dividers.
 		listView.setDivider(null);
 		listView.setDividerHeight(0);
-		ViewUtils.applyThinScrollbar(listView, context, ViewUtils.SEARCH_LINE_COLOR, 1.25f);
-		ViewUtils.applyFadeEdges(listView, context);
+		ViewUtils.applyThinScrollbar(listView, context, ViewUtils.DIALOG_SCROLLBAR_COLOR, ViewUtils.DIALOG_SCROLLBAR_WIDTH_DP);
+		listView.setScrollbarFadingEnabled(true);
 
 		mArrayAdapter = new FilterAdapter(context, mOriginalList);
 		mArrayAdapter.registerDataSetObserver(new DataSetObserver() {
@@ -201,10 +207,20 @@ public class UnitSearchDialogBuilder {
 
 		mAlertDialog = builder.create();
 
-		mAlertDialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+		// Keep the keyboard down when the dialog opens: forcing it up left
+		// only one or two rows of the list visible on a phone.
+		mAlertDialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 		mAlertDialog.show();
+		StyleHelper.applyDialog(mAlertDialog);
 		ViewUtils.applyDialogSideMargin(mAlertDialog, context, 24);
-		ViewUtils.capDialogHeight(mAlertDialog, context, 0.65f);
+		// In landscape the title, search row and buttons already eat most of
+		// a 65% cap, so give the dialog more of the screen there.
+		android.util.DisplayMetrics dm = context.getResources().getDisplayMetrics();
+		ViewUtils.capDialogHeight(mAlertDialog, context,
+				  dm.widthPixels > dm.heightPixels ? 0.85f : 0.65f);
+		// Let the list itself scroll inside a bounded height: a wrapping
+		// ScrollView would swallow the drags and scroll the search row away.
+		ViewUtils.capScrollableHeight(listView, 0.55f);
 		// Focus the field right away so the white cursor is visible on tap,
 		// before any text has been typed.
 		filterEditText.requestFocus();

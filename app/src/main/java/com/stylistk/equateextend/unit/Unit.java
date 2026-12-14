@@ -3,7 +3,9 @@ package com.stylistk.equateextend.unit;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 public abstract class Unit  /*implements JsonSerializer<Unit>, JsonDeserializer<Unit> */ {
 	private static final String JSON_NAME = "name";
@@ -111,6 +113,79 @@ public abstract class Unit  /*implements JsonSerializer<Unit>, JsonDeserializer<
 
 	public String getLowercaseLongName() {
 		return getLongName().toLowerCase(Locale.US);
+	}
+
+	// Words that make up country names, plus the region and nationality
+	// words the unit names use.  Only these keep a capital in history text.
+	private static final Set<String> COUNTRY_WORDS = new HashSet<>();
+	private static final Set<String> COUNTRY_ACRONYMS = new HashSet<>();
+
+	static {
+		for (String code : Locale.getISOCountries()) {
+			String country = new Locale("", code).getDisplayCountry(Locale.ENGLISH);
+			for (String word : country.split("[^\\p{L}]+"))
+				if (!word.isEmpty()) COUNTRY_WORDS.add(word.toLowerCase(Locale.US));
+		}
+		for (String extra : new String[]{"us", "uk", "usa", "uae", "eu",
+				  "british", "swiss", "west"})
+			COUNTRY_WORDS.add(extra);
+		for (String acronym : new String[]{"us", "uk", "usa", "uae", "eu"})
+			COUNTRY_ACRONYMS.add(acronym);
+	}
+
+	/**
+	 * Long name for the history sentence: lowercase, except country names and
+	 * qualifiers such as (US), (UK), (Australia) or "Japanese".
+	 */
+	public String getDisplayLongName() {
+		return displayLongName(getLongName());
+	}
+
+	/** Shared formatter for {@link #getDisplayLongName()}. */
+	public static String displayLongName(String name) {
+		if (name == null || name.isEmpty()) return "";
+		StringBuilder out = new StringBuilder(name.length());
+		int i = 0;
+		while (i < name.length()) {
+			int start = i;
+			while (i < name.length() && Character.isLetter(name.charAt(i))) i++;
+			if (i > start) out.append(formatSegment(name.substring(start, i)));
+			if (i < name.length()) out.append(name.charAt(i++));
+		}
+		return out.toString();
+	}
+
+	private static String formatSegment(String original) {
+		String lower = original.toLowerCase(Locale.US);
+		// Acronyms such as US, UK, CFA or EOS keep their capitals.
+		if (isAcronym(original)) return original.toUpperCase(Locale.US);
+		if (isCountryWord(lower)) {
+			if (COUNTRY_ACRONYMS.contains(lower)) return lower.toUpperCase(Locale.US);
+			return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+		}
+		return lower;
+	}
+
+	private static boolean isAcronym(String word) {
+		if (word.length() < 2) return false;
+		for (int i = 0; i < word.length(); i++) {
+			char ch = word.charAt(i);
+			if (!Character.isLetter(ch) || !Character.isUpperCase(ch)) return false;
+		}
+		return true;
+	}
+
+	private static boolean isCountryWord(String word) {
+		if (COUNTRY_WORDS.contains(word)) return true;
+		if (word.length() < 4) return false;
+		// Nationality forms ("Japanese", "Canadian", "Rican") are not in the
+		// country list itself, so accept a long shared prefix.
+		for (String country : COUNTRY_WORDS) {
+			if (country.length() < 4) continue;
+			int shared = Math.min(6, Math.min(country.length(), word.length()));
+			if (shared >= 4 && word.regionMatches(0, country, 0, shared)) return true;
+		}
+		return false;
 	}
 
 	/**

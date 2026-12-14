@@ -15,11 +15,17 @@ import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.ContextCompat;
+
 import com.stylistk.equateextend.Calculator;
+import com.stylistk.equateextend.CurrencyHelper;
 import com.stylistk.equateextend.R;
 import com.stylistk.equateextend.Result;
 
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 public class ResultListFragment extends ListFragment {
 	//this is for communication with the parent activity
@@ -76,6 +82,25 @@ public class ResultListFragment extends ListFragment {
 		//remove grey dividers above and below each history entry
 		getListView().setDivider(null);
 		getListView().setDividerHeight(0);
+		// Soft edge cue when there is more history above or below.
+		int background = ContextCompat.getColor(getActivity(), R.color.app_background);
+		getListView().setBackgroundColor(background);
+		getListView().setCacheColorHint(background);
+		getListView().setVerticalFadingEdgeEnabled(true);
+		getListView().setFadingEdgeLength(ViewUtils.dpToPx(getActivity(), 12));
+	}
+
+	/**
+	 * Two right-aligned lines, date above time, in the notation of the
+	 * home currency's country.
+	 */
+	private CharSequence formatTimestamp(long millis) {
+		Locale locale = CurrencyHelper.localeFor(
+				  CurrencyHelper.getHomeCode(getActivity()));
+		Date date = new Date(millis);
+		String day = DateFormat.getDateInstance(DateFormat.SHORT, locale).format(date);
+		String time = DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(date);
+		return day + "\n" + time;
 	}
 
 	private class ResultAdapter extends ArrayAdapter<Result> {
@@ -110,9 +135,9 @@ public class ResultListFragment extends ListFragment {
 				textViewUnitDesc.setVisibility(View.VISIBLE);
 
 				//see if the result was dynamic and therefore has a timestamp to display
-				String timestamp = result.getTimestamp();
-				if (!timestamp.equals("")){
-					textViewUnitTimestamp.setText(timestamp);
+				long timestamp = result.getTimestampMillis();
+				if (timestamp > 0){
+					textViewUnitTimestamp.setText(formatTimestamp(timestamp));
 					textViewUnitTimestamp.setVisibility(View.VISIBLE);
 				}
 			} else {
@@ -138,15 +163,18 @@ public class ResultListFragment extends ListFragment {
 			String answer = result.getAnswerText();
 			String unit = result.containsUnits() ? result.getAnswerUnitText() : "";
 			SpannableStringBuilder text = new SpannableStringBuilder(answer);
-			int solutionColor = ThemeHelper.isLight(getActivity())
-					  ? 0xFFB9900D : 0xFFB88800;
+			// The equals key's highlight amber: bright in light themes, the
+			// deeper amber in dark ones.
+			int solutionColor = ContextCompat.getColor(getActivity(),
+					  R.color.equal_button_highlight);
 			text.setSpan(new ForegroundColorSpan(solutionColor), 0, text.length(),
 					  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			if (!unit.isEmpty()) {
 				int start = text.length();
 				text.append(" ").append(unit);
-				text.setSpan(new ForegroundColorSpan(0xFF808080), start, text.length(),
-						  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+				text.setSpan(new ForegroundColorSpan(
+						  ContextCompat.getColor(getActivity(), R.color.prev_result_text)),
+						  start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}
 			return text;
 		}
@@ -260,6 +288,7 @@ public class ResultListFragment extends ListFragment {
 				@Override
 				public void run() {
 					//attempt to fix bug:
+					if (!isAdded() || getView() == null) return;
 					if (getListAdapter() == null) return;
 					//	try {
 					getListView().setSelection(getListAdapter().getCount() - 1);

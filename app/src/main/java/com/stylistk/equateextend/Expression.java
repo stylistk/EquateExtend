@@ -128,6 +128,12 @@ public class Expression {
 	 * @return returns if a solve should be performed
 	 */
 	public boolean keyPresses(String sKey) {
+		//math function and constant tokens from the fx page
+		if (isMathToken(sKey)) {
+			insertFxToken(sKey);
+			return false;
+		}
+
 		//for now, if we're adding a previous result, just add it without error checking
 		if (sKey.length() > 1){
 			//don't load in errors
@@ -212,6 +218,39 @@ public class Expression {
 		return false;
 	}
 
+
+	/** Tokens the fx and trig pages insert: function openers and constants. */
+	private static boolean isMathToken(String s) {
+		return s.equals("sqrt(") || s.equals("cbrt(") || s.equals("ln(")
+				  || s.equals("log(") || s.equals("exp(")
+				  || s.equals("sin(") || s.equals("cos(") || s.equals("tan(")
+				  || s.equals("asin(") || s.equals("acos(") || s.equals("atan(")
+				  || s.equals("sinh(") || s.equals("cosh(") || s.equals("tanh(")
+				  || s.equals("pi") || s.equals("eu");
+	}
+
+	/**
+	 * Insert a function or constant token.  After a solved expression the
+	 * result is wrapped by a function, so 9 then sqrt gives sqrt(9); a
+	 * constant simply starts a new expression.
+	 */
+	private void insertFxToken(String token) {
+		if (isSolved()) {
+			String prev = getExpression();
+			clearExpression();
+			if (token.endsWith("(")) {
+				insertAtSelection(token + prev + ")");
+			} else {
+				insertAtSelection(token);
+			}
+		} else {
+			//2pi or (3)sqrt(4) need an implied multiply
+			if (expressionToSelection().matches(".*[\\d).]$"))
+				insertAtSelection("*");
+			insertAtSelection(token);
+		}
+		setSolved(false);
+	}
 
 	private boolean isEntryValid(String sKey) {
 		//check for invalid entries
@@ -622,7 +661,14 @@ public class Expression {
 	 * Returns if this expression is has invalid characters
 	 */
 	public static boolean isInvalid(String str) {
-		return str.matches(regexHasInvalidChars);
+		// Function names and constants are letters but perfectly valid.
+		// Longer names first, so "asin" is removed before "sin".
+		String s = str;
+		for (String fn : new String[]{"asin", "acos", "atan", "sinh", "cosh", "tanh",
+				  "sqrt", "cbrt", "sin", "cos", "tan", "ln", "log", "exp"})
+			s = s.replace(fn, "");
+		s = s.replace("pi", "").replace("eu", "");
+		return s.matches(regexHasInvalidChars);
 	}
 
 

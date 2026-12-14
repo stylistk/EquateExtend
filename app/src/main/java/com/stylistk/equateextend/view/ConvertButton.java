@@ -3,7 +3,11 @@ package com.stylistk.equateextend.view;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.util.AttributeSet;
+
+import androidx.core.content.ContextCompat;
 
 import com.stylistk.equateextend.R;
 
@@ -24,6 +28,11 @@ public class ConvertButton extends SecondaryTextButton {
 
 	private boolean mUnderline = true;
 
+	// While currency rates load, the key draws a reload icon instead of its
+	// label.  The icon is tinted with the same state colour as the text.
+	private boolean mUpdating;
+	private long mUpdateStart;
+
 	//stable design text size, set from onSizeChanged so layoutText() always
 	//measures against a known size instead of a paint size that may have been
 	//left reduced by a previous layout pass
@@ -32,6 +41,32 @@ public class ConvertButton extends SecondaryTextButton {
 	//actual text size used by the divided layout (after shrink-to-fit), so
 	//onDraw uses exactly what layoutTextDivided measured at the current size
 	private float mDividedTextSize = 0f;
+
+	/**
+	 * The "more units" key shows a row of bullets, which looks tiny at the
+	 * regular key size, so it is drawn 45% larger.
+	 */
+	private float sizeFactor() {
+		CharSequence cs = getText();
+		return cs != null && cs.toString().trim().equals("\u2022\u2022\u2022") ? 1.45f : 1f;
+	}
+
+	private float designTextSize() {
+		return (mDesignTextSize > 0 ? mDesignTextSize : getPaint().getTextSize())
+				  * sizeFactor();
+	}
+
+	/** Show a reload icon in place of the unit label while rates load. */
+	public void setUpdating(boolean updating) {
+		if (mUpdating == updating) return;
+		mUpdating = updating;
+		if (updating) mUpdateStart = SystemClock.uptimeMillis();
+		invalidate();
+	}
+
+	public boolean isUpdating() {
+		return mUpdating;
+	}
 
 	public ConvertButton(Context context, AttributeSet attrs) {
 		super(context, attrs);
@@ -51,9 +86,21 @@ public class ConvertButton extends SecondaryTextButton {
 	 */
 	@Override
 	protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-		super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-		int size = Math.min(getMeasuredWidth(), getMeasuredHeight());
-		setMeasuredDimension(size, size);
+		// Measure at the final square size in the first place.  Forcing the
+		// measured dimension after super.onMeasure() left the TextView's
+		// internal Layout as wide as the whole cell, so a centred label was
+		// laid out for a wider box than the key and drifted sideways on the
+		// device whenever the cell was much wider than it was tall.
+		int w = MeasureSpec.getSize(widthMeasureSpec);
+		int h = MeasureSpec.getSize(heightMeasureSpec);
+		int size = Math.min(w, h);
+		if (size > 0) {
+			super.onMeasure(
+					  MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY),
+					  MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY));
+		} else {
+			super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+		}
 	}
 
 	/**
@@ -106,7 +153,7 @@ public class ConvertButton extends SecondaryTextButton {
 		if (getWidth() <= 0 || getHeight() <= 0) return;
 
 		Paint paint = getPaint();
-		float baseSize = mDesignTextSize > 0 ? mDesignTextSize : paint.getTextSize();
+		float baseSize = designTextSize();
 		paint.setTextSize(baseSize);
 		float unitWidth = paint.measureText(unitText);
 		float arrowWidth = hasArrow ? paint.measureText(mArrowText) : 0f;
@@ -126,7 +173,7 @@ public class ConvertButton extends SecondaryTextButton {
 		//is placed just before it.  Centering the composition instead of the unit
 		//text alone keeps the glyphs at the same X whether the arrow is shown or
 		//hidden, eliminating the horizontal drift.
-		mTextX = (getWidth() - unitWidth + arrowWidth + gap) / 2;
+		mTextX = (getWidth() - unitWidth + (hasArrow ? arrowWidth + gap : 0f)) / 2;
 		mTextY = (getHeight() - paint.ascent() - paint.descent()) / 2;
 
 		if (hasArrow){
@@ -180,14 +227,21 @@ public class ConvertButton extends SecondaryTextButton {
 		}
 		mDividedTextSize = textSize;
 
-		mTopTextX = (getWidth() - topTextWidth + arrowWidth) / 2;
-		mBotTextX = (getWidth() - botTextWidth + arrowWidth) / 2;
+		// Centre the whole composition (arrow plus the widest half), then
+		// centre each half over itself inside that block.  Sharing one block
+		// left-aligned the narrower half, which showed as a fraction drifting
+		// left whenever the arrow was present.
+		float compositionWidth = arrowWidth + maxWidth;
+		float compositionStart = (getWidth() - compositionWidth) / 2;
+		float blockStart = compositionStart + arrowWidth;
+		mTopTextX = blockStart + (maxWidth - topTextWidth) / 2;
+		mBotTextX = blockStart + (maxWidth - botTextWidth) / 2;
 
 		mTopTextY = (getHeight()) / 2 - paint.descent();
 		mBotTextY = (getHeight()) / 2 - paint.ascent() * 4 / 5;
 
 		if (text.contains(mArrowText)){
-			mArrowTextX = (getWidth() - maxWidth - arrowWidth) / 2;
+			mArrowTextX = compositionStart;
 			mArrowTextY = (getHeight() - paint.ascent() - paint.descent()) / 2;
 		}
 
@@ -197,13 +251,45 @@ public class ConvertButton extends SecondaryTextButton {
 	}
 
 
+	/** Centre the reload glyph and tint it like the key's current text. */
+	private void drawUpdatingIcon(Canvas canvas) {
+		// Same drawable and intrinsic size as the pull-to-refresh icon, so the
+		// key version stays visually quiet instead of filling the key.
+		Drawable icon = ContextCompat.getDrawable(getContext(), android.R.drawable.ic_popup_sync);
+		if (icon == null || getWidth() <= 0 || getHeight() <= 0) return;
+		icon = icon.mutate();
+		int size = Math.max(icon.getIntrinsicWidth(), icon.getIntrinsicHeight());
+		if (size <= 0) size = ViewUtils.dpToPx(getContext(), 24);
+		int cx = getWidth() / 2;
+		int cy = getHeight() / 2;
+		icon.setBounds(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
+		androidx.core.graphics.drawable.DrawableCompat.setTint(icon, getCurrentTextColor());
+		// One slow turn every three seconds while the update runs.
+		float angle = (SystemClock.uptimeMillis() - mUpdateStart) % 3000L
+				  * 360f / 3000f;
+		int saved = canvas.save();
+		canvas.rotate(angle, cx, cy);
+		icon.draw(canvas);
+		canvas.restoreToCount(saved);
+		postInvalidateOnAnimation();
+	}
+
 	/**
 	 * Overloaded method, will be called by onDraw in SecondaryTextButton
 	 */
 	@Override
 	protected void drawMainText(Canvas canvas) {
+		if (mUpdating) {
+			drawUpdatingIcon(canvas);
+			return;
+		}
 		CharSequence cs = getText();
 		String text = cs == null ? "" : cs.toString();
+		// Recompute before every draw.  The divided ("USD/[1953]") layout
+		// keeps its own X/Y fields, and a recycled key could otherwise draw
+		// with the previous label's offsets - which showed as a randomly
+		// left-aligned label in landscape.
+		layoutText();
 		if (text.contains("/")){
 
 			getPaint().setColor(getCurrentTextColor());
@@ -226,7 +312,7 @@ public class ConvertButton extends SecondaryTextButton {
 			//the unit glyphs left or right
 			Paint paint = getPaint();
 			paint.setColor(getCurrentTextColor());
-			paint.setTextSize(mDesignTextSize > 0 ? mDesignTextSize : paint.getTextSize());
+			paint.setTextSize(designTextSize());
 			String unitText = text.substring(text.indexOf(mArrowText) + mArrowText.length());
 			float unitWidth = paint.measureText(unitText);
 			float arrowWidth = paint.measureText(mArrowText);
@@ -242,7 +328,7 @@ public class ConvertButton extends SecondaryTextButton {
 			//no arrow: center the unit text directly
 			Paint paint = getPaint();
 			paint.setColor(getCurrentTextColor());
-			paint.setTextSize(mDesignTextSize > 0 ? mDesignTextSize : paint.getTextSize());
+			paint.setTextSize(designTextSize());
 			float textWidth = paint.measureText(text);
 			float textX = (getWidth() - textWidth) / 2;
 			float textY = (getHeight() - paint.ascent() - paint.descent()) / 2;

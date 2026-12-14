@@ -24,7 +24,13 @@ public class UnitTypeList {
 	private static final String JSON_UNIT_TYPE_ORDER = "unit_type_order";
 	private static final String JSON_UNIT_TYPE_FULL_ORDER = "unit_type_full_order";
 	private static final String JSON_UNIT_TYPE = "unit_type";
-	private static final int DEFAULT_POS = 3;
+	// Fresh-install page order: the conversions people reach for most.
+	// Anything not named here keeps its order from the unit type array.
+	private static final String[] DEFAULT_KEY_PRIORITY = {
+		"key_currency", "key_len", "key_temp", "key_weight", "key_vol"
+	};
+	// Land on Length: the first real conversion after Currency.
+	private static final String DEFAULT_KEY = "key_len";
 	private final ArrayList<String> XML_KEYS;
 	private final ArrayList<String> TAB_NAMES;
 
@@ -161,18 +167,25 @@ public class UnitTypeList {
 	 * Helper method used to initiate the array of various types of units
 	 */
 	public void initialize() {
-		//set the unit type to length by default
-		if (DEFAULT_POS < XML_KEYS.size())
-			mCurrentKey = XML_KEYS.get(DEFAULT_POS);
-		else
-			mCurrentKey = XML_KEYS.get(0);
-
 		mUnitTypes.clear();
 		mUnitTypes = UnitInitializer.getUnitTypeMap(XML_KEYS, TAB_NAMES);
 
+		ArrayList<String> defaults = defaultOrder();
+		mCurrentKey = defaults.contains(DEFAULT_KEY) ? DEFAULT_KEY : defaults.get(0);
+
 		mOrderedUnitKeys.clear();
-		mOrderedUnitKeys = new ArrayList<>(XML_KEYS);
-		mFullOrder = new ArrayList<>(XML_KEYS);
+		mOrderedUnitKeys = new ArrayList<>(defaults);
+		mFullOrder = new ArrayList<>(defaults);
+	}
+
+	/** Unit type keys reordered so the most-used conversions come first. */
+	private ArrayList<String> defaultOrder() {
+		ArrayList<String> order = new ArrayList<>();
+		for (String key : DEFAULT_KEY_PRIORITY)
+			if (XML_KEYS.contains(key) && !order.contains(key)) order.add(key);
+		for (String key : XML_KEYS)
+			if (!order.contains(key)) order.add(key);
+		return order;
 	}
 
 	/**

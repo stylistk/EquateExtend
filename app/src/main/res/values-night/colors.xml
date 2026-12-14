@@ -11,6 +11,7 @@
 
    <color name="equal_button_normal">#000000</color>
    <color name="equal_button_pressed">#333333</color>
+   <color name="equal_button_highlight">#B99900</color>
    <color name="clear_button_pressed">#333333</color>
 
    <color name="conv_button_normal">#191919</color>

@@ -3,6 +3,12 @@
 <resources>
    <style name="AppTheme.Dialog" parent="Theme.AppCompat.Dialog.Alert">
       <item name="android:windowBackground">@drawable/dialog_rounded_background</item>
+      <!-- No content overlay: its edge reads as a thin line at the bottom
+           of a tall dialog on light backgrounds. -->
+      <item name="android:windowContentOverlay">@null</item>
+      <item name="android:dividerHorizontal">@android:color/transparent</item>
+      <item name="android:dividerVertical">@android:color/transparent</item>
+      <item name="android:listDivider">@android:color/transparent</item>
       <item name="colorAccent">#000000</item>
       <item name="colorPrimary">#000000</item>
       <item name="colorControlActivated">#FF888888</item>
@@ -12,6 +18,7 @@
       <item name="android:textColorAlertDialogListItem">#000000</item>
       <!-- Dark theme keeps the dim behind dialogs. -->
       <item name="android:backgroundDimEnabled">true</item>
+      <!-- Same shadowless window as the light theme. -->
       <item name="android:windowElevation">0dp</item>
    </style>
 </resources>

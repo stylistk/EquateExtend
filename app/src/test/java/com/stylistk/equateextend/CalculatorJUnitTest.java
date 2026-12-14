@@ -536,6 +536,70 @@ public class CalculatorJUnitTest extends TestCase {
 	 *
 	 * @param str is input key presses
 	 */
+	/** Type a list of full key tokens (functions are multi-character). */
+	private void loadTokensToCalc(String[] tokens, Calculator calc) {
+		for (String token : tokens)
+			calc.parseKeyPressed(token);
+	}
+
+	private void assertResultNear(double expected, Calculator calc) {
+		double actual = Double.parseDouble(calc.toString());
+		assertEquals(expected, actual, 1e-9);
+	}
+
+	public void testMathFunctions() {
+		Calculator calc = getTestCalc();
+
+		loadTokensToCalc(new String[]{"sqrt(", "9", ")", "="}, calc);
+		assertResultNear(3, calc);
+
+		loadTokensToCalc(new String[]{"c", "cbrt(", "27", ")", "="}, calc);
+		assertResultNear(3, calc);
+
+		loadTokensToCalc(new String[]{"c", "log(", "100", ")", "="}, calc);
+		assertResultNear(2, calc);
+
+		loadTokensToCalc(new String[]{"c", "ln(", "eu", ")", "="}, calc);
+		assertResultNear(1, calc);
+
+		loadTokensToCalc(new String[]{"c", "exp(", "0", ")", "="}, calc);
+		assertResultNear(1, calc);
+
+		loadTokensToCalc(new String[]{"c", "pi", "="}, calc);
+		assertResultNear(Math.PI, calc);
+
+		// implied multiply: 2pi means 2*pi
+		loadTokensToCalc(new String[]{"c", "2", "pi", "="}, calc);
+		assertResultNear(2 * Math.PI, calc);
+
+		// nested: sqrt(ln(exp(4))) = 2
+		loadTokensToCalc(new String[]{"c", "sqrt(", "ln(", "exp(", "4", ")", ")", ")", "="}, calc);
+		assertResultNear(2, calc);
+
+		// trig, degrees by default
+		loadTokensToCalc(new String[]{"c", "sin(", "30", ")", "="}, calc);
+		assertResultNear(0.5, calc);
+
+		loadTokensToCalc(new String[]{"c", "cos(", "60", ")", "="}, calc);
+		assertResultNear(0.5, calc);
+
+		loadTokensToCalc(new String[]{"c", "tan(", "45", ")", "="}, calc);
+		assertResultNear(1, calc);
+
+		loadTokensToCalc(new String[]{"c", "asin(", "0.5", ")", "="}, calc);
+		assertResultNear(30, calc);
+
+		// near-zero noise is snapped to zero
+		loadTokensToCalc(new String[]{"c", "sin(", "180", ")", "="}, calc);
+		assertResultNear(0, calc);
+
+		// radians
+		calc.setAngleDegrees(false);
+		loadTokensToCalc(new String[]{"c", "sin(", "pi", "/", "2", ")", "="}, calc);
+		assertResultNear(1, calc);
+		calc.setAngleDegrees(true);
+	}
+
 	private void loadStringToCalc(String str, Calculator calc) {
 
 		for (int i = 0; i < str.length(); i++) {

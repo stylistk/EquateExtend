@@ -32,6 +32,18 @@ public class ResourceArrayParser {
 		return returnList;
 	}
 
+	/**
+	 * Used to translate a short tab name back to the full unit type name
+	 * ("Fuel Eco" to "Fuel Economy").  Falls back to the tab name when it is
+	 * not in the resource array.
+	 */
+	public static String getLongNameFromTabName(String tabName, Resources resources) {
+		ArrayList<String> tabNames = getUnitTypeTabNameArrayList(resources);
+		int index = tabNames.indexOf(tabName);
+		if (index < 0) return tabName;
+		return getUnitTypeNameArrayList(resources).get(index);
+	}
+
 	public static String[] getUnitTypeKeyArray(Resources resources) {
 		ArrayList<String> al = getUnitTypeKeyArrayList(resources);
 		return al.toArray(new String[al.size()]);
