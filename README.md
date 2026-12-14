@@ -59,6 +59,26 @@ Release signing is read from `keystore.properties` in the project root (`storeFi
 
 The version lives in `version.properties` (`versionCode`, `versionName`), so local builds and F-Droid read the same values without running Gradle.
 
+## Changelog
+
+### 2.2.0
+
+- Currency converting proportional bill splitting tool
+- Multi-dimension price comparison tool
+- Math functions
+- Trigonometry functions
+- Home currency setting
+- Additional visual style
+- Portrait mode history viewer
+
+### 2.1.0
+
+- Currency rate fetching fixed
+- Currency provider selection added
+- Merged unit search and display dialog
+- Full aesthetic overhaul
+- Theme selection added
+
 ## Privacy
 
 Equate Extend has no ads, no accounts, and no analytics. It only needs internet access to fetch currency rates, which you can tweak or even disable entirely. See [PrivacyPolicy](PrivacyPolicy) for details.

@@ -1,7 +1,7 @@
-- Currency converting proportional bill splitting tool
-- Multi-dimension price comparison tool
-- Math functions
-- Trigonometry functions
-- Home currency setting
-- Additional visual style
-- Portrait mode history viewer
+- Added currency converting proportional bill splitting tool
+- Added multi-dimension price comparison tool
+- Added math functions
+- Added trigonometry functions
+- Added home currency setting
+- Added additional visual style
+- Added portrait mode history viewer
