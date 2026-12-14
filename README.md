@@ -9,9 +9,9 @@
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="180" alt="Unit search and display" />
 </p>
 
-Equate Extend is an open source unit converting calculator designed for efficiency and simplicity. Do arithmetic and convert between units in one go: type a value, pick a unit, then pick the unit you want it in.
+Equate Extend is an open source unit converting calculator designed for maximum functionality in the an efficent, no-frills package. Do arithmetic and convert between units in one go: type a value or an equation, pick a unit, then pick the unit you want it in.
 
-For example, to convert 1/4 cup into tablespoons, type 1÷4, tap cup, and then tap tbsp. To convert BTC to USD, type your value, tap BTC, and then tap USD.
+For example, to convert 1/4 cup into tablespoons, type 1÷4, tap cup, and then tap tbsp. To convert 1/3 BTC to USD, type 1÷3, tap BTC, and then tap USD.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="180" alt="Equate Extend screenshot 5" />
@@ -20,7 +20,7 @@ For example, to convert 1/4 cup into tablespoons, type 1÷4, tap cup, and then t
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="180" alt="Equate Extend screenshot 8" />
 </p>
 
-This is a fork of [Equate](https://github.com/EvanRespaut/Equate) by Evan Respaut, with a redesigned interface, consolidated functions, a theme selector, and a fixed and improved currency rate system. Rates refresh at most every 90 minutes, or on demand by switching to the currency category or swiping down on the keypad.
+This is a fork of [Equate](https://github.com/EvanRespaut/Equate) by Evan Respaut, but restomodded with a modernized and customizable interface, consolidated functions, thoughtful utilities to simplify complex calculations, and a fixed and improved currency rate system. Rates refresh at most every 90 minutes, or on demand by switching to the currency category or swiping down on the keypad.
 
 ## Features
 
@@ -30,14 +30,13 @@ This is a fork of [Equate](https://github.com/EvanRespaut/Equate) by Evan Respau
 - Customizable unit buttons
 - Semi-scientific calculator with math and trigonometry functions
 - Order of operations
-- Operation history, with recall, and a portrait history viewer
+- Operation history with recall
 - Smart parentheses
-- Bill splitting with proportional currency conversion
+- Live currency rates from several public providers, that can be toggled and prioritized
+- Home currency setting for tool and formatting localization
+- Light and dark themes with different visual styles to choose from
+- Proportional bill splitting with optional currency conversion
 - Multi-dimension price comparison
-- Live currency rates from several public providers
-- Choose which currency providers are used and in what order
-- Home currency setting for history timestamps and formatting
-- Light, dark, and system-based theme options, in Material and Edge visual styles
 
 ## Install
 
@@ -70,13 +69,12 @@ The version lives in `version.properties` (`versionCode`, `versionName`), so loc
 
 ### 2.2.0
 
-- Currency converting proportional bill splitting tool
-- Multi-dimension price comparison tool
-- Math functions
-- Trigonometry functions
-- Home currency setting
-- Additional visual style
-- Portrait mode history viewer
+- Added currency converting proportional bill splitting tool
+- Added multi-dimension price comparison tool
+- Added math and trigonometry functions
+- Added home currency setting
+- Added additional visual style
+- Added portrait mode history view slider
 
 ### 2.1.0
 
@@ -88,7 +86,7 @@ The version lives in `version.properties` (`versionCode`, `versionName`), so loc
 
 ## Privacy
 
-Equate Extend has no ads, no accounts, and no analytics. It only needs internet access to fetch currency rates, which you can tweak or even disable entirely. See [PrivacyPolicy](PrivacyPolicy) for details.
+Equate Extend has no ads, no accounts, and no analytics. It only needs internet access to fetch currency rates, which you can tweak or disable entirely. See [PrivacyPolicy](PrivacyPolicy) for details.
 
 ## Credits
 
