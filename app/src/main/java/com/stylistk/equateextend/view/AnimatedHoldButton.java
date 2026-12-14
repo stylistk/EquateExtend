@@ -170,8 +170,8 @@ public class AnimatedHoldButton extends SecondaryTextButton {
 				// The equals key flashes amber in every style: bright in the
 				// light themes, the deeper amber in the dark ones.
 				if (getId() == R.id.equals_button) {
-					int equalsColor = ThemeHelper.isLight(getContext())
-							  ? 0xFFFFCF55 : 0xFFB99900;
+					int equalsColor = ContextCompat.getColor(getContext(),
+							  R.color.equal_button_highlight);
 					mGradStartCol = equalsColor;
 					mGradEndCol = equalsColor;
 					mAccentColor = equalsColor;

@@ -269,27 +269,33 @@ public class ViewUtils {
 			// content and the title or button bar) read as yellow lines on
 			// the amber dialog.  Hide them, as the historical USD dialog did.
 			final int thin = dpToPx(c, 2);
-			hideThinDividers(decor, thin);
+			hideThinDividers(decor, thin, custom);
 			// Chrome can be added after the first layout (button bars, list
 			// footers), so keep sweeping on later passes as well.
 			decor.addOnLayoutChangeListener((v, left, top, right, bottom,
-					  oldLeft, oldTop, oldRight, oldBottom) -> hideThinDividers(decor, thin));
+					  oldLeft, oldTop, oldRight, oldBottom) -> hideThinDividers(decor, thin, custom));
 		});
 	}
 
-	/** Hide plain divider views no taller than {@code maxHeightPx}. */
-	private static void hideThinDividers(View root, int maxHeightPx) {
+	/**
+	 * Hide plain divider views no taller than {@code maxHeightPx}, but leave
+	 * the dialog's own content alone: the thin rules and tab underlines that
+	 * the dialogs build themselves are intentional.  Only the platform chrome
+	 * around the content is swept.
+	 */
+	private static void hideThinDividers(View root, int maxHeightPx, View content) {
 		if (!(root instanceof ViewGroup)) return;
 		ViewGroup group = (ViewGroup) root;
 		for (int i = group.getChildCount() - 1; i >= 0; i--) {
 			View child = group.getChildAt(i);
+			if (child == content) continue;
 			if (child.getVisibility() != View.VISIBLE) continue;
 			if (child.getHeight() > 0 && child.getHeight() <= maxHeightPx) {
 				// A divider is sometimes wrapped in a one-line FrameLayout,
 				// so containers count too as long as they are this thin.
 				child.setVisibility(View.GONE);
 			} else if (child instanceof ViewGroup) {
-				hideThinDividers(child, maxHeightPx);
+				hideThinDividers(child, maxHeightPx, content);
 			}
 		}
 	}
@@ -554,8 +560,14 @@ public class ViewUtils {
 		popupRoot.setClipChildren(false);
 		popupRoot.addView(card, new FrameLayout.LayoutParams(
 				ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-		if (android.os.Build.VERSION.SDK_INT >= 21)
+		if (android.os.Build.VERSION.SDK_INT >= 21) {
 			card.setElevation(dpToPx(c, 6));
+			if (android.os.Build.VERSION.SDK_INT >= 28) {
+				// Half the previous shadow opacity.
+				card.setOutlineSpotShadowColor(0x80000000);
+				card.setOutlineAmbientShadowColor(0x80000000);
+			}
+		}
 
 		int windowHeight = height == ViewGroup.LayoutParams.WRAP_CONTENT
 				? ViewGroup.LayoutParams.WRAP_CONTENT : height + shadowPad + shadowPadBottom;
@@ -869,8 +881,10 @@ public class ViewUtils {
 
 	private static void showOverlayToast(Activity activity, CharSequence text, int durationMs) {
 		// Prefer the topmost dialog's window: the activity content is behind
-		// any dialog, so a toast added there would be hidden.
-		ViewGroup root = StyleHelper.topDialogContent();
+		// any dialog, so a toast added there would be hidden.  The dialog's
+		// decor root also sits above its content and button bar.
+		ViewGroup root = sOverlayRoot != null ? sOverlayRoot.get() : null;
+		if (root == null || !root.isAttachedToWindow()) root = StyleHelper.topDialogRoot();
 		if (root == null) {
 			View content = activity.findViewById(android.R.id.content);
 			if (content instanceof ViewGroup) root = (ViewGroup) content;
@@ -897,8 +911,18 @@ public class ViewUtils {
 		tv.setPadding(padH, padV, padH, padV);
 		// A soft shadow keeps the pill readable when it floats over a
 		// saturated dialog background such as the amber drawer header.
-		if (android.os.Build.VERSION.SDK_INT >= 21)
-			tv.setElevation(dpToPx(activity, 12));
+		// Light themes use a shorter, fainter shadow so it does not read as
+		// a taller toast; dark themes keep their original shadow.
+		if (android.os.Build.VERSION.SDK_INT >= 21) {
+			boolean light = ThemeHelper.isLight(activity);
+			tv.setElevation(dpToPx(activity, light ? 6 : 12));
+			if (android.os.Build.VERSION.SDK_INT >= 28) {
+				// 25% lighter than the previous shadow in each theme.
+				int shadow = light ? 0x3C000000 : 0xBF000000;
+				tv.setOutlineSpotShadowColor(shadow);
+				tv.setOutlineAmbientShadowColor(shadow);
+			}
+		}
 
 		// Stack toasts above the ones already on screen, 6dp apart, and let
 		// simultaneous ones appear 300ms after each other.
@@ -923,6 +947,9 @@ public class ViewUtils {
 			lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
 			lp.bottomMargin = dpToPx(activity, 96) + stackOffset;
 			toastParent.addView(tv, lp);
+			// Keep the toast above the dialog's own children even if one of
+			// them has a higher elevation.
+			tv.bringToFront();
 			tv.setTag(toastHeight);
 			sActiveToasts.add(tv);
 			// Fade in, stay twice as long, then fade out twice as slowly.

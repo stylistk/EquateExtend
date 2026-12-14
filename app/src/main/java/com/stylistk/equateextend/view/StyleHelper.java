@@ -7,7 +7,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
+import android.graphics.Outline;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
@@ -18,6 +18,7 @@ import android.os.Build;
 import android.preference.PreferenceManager;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -141,8 +142,8 @@ public final class StyleHelper {
 		Context c = equals.getContext();
 		boolean light = ThemeHelper.isLight(c);
 		int normalBg = light ? Color.WHITE : Color.BLACK;
-		// Light themes flash a bright amber, dark themes the deeper one.
-		int pressedBg = light ? 0xFFFFCF55 : 0xFFB99900;
+		int pressedBg = androidx.core.content.ContextCompat.getColor(c,
+				  R.color.equal_button_highlight);
 		equals.setBackground(chamferStates(c, normalBg, pressedBg));
 		equals.setTextColor(new ColorStateList(
 				  new int[][]{ new int[]{android.R.attr.state_pressed}, new int[]{} },
@@ -259,6 +260,14 @@ public final class StyleHelper {
 		}
 		// Both styles share the same press highlight per theme.
 		styleDialogButtons(w.getDecorView());
+		// Light themes keep the shadow but at a softer colour.  The window
+		// already reserves surface inset for it, so adding padding here would
+		// only make the visible frame taller than the content.
+		if (ThemeHelper.isLight(dialog.getContext()) && Build.VERSION.SDK_INT >= 28) {
+			// Keep the platform shadow but make the clipped last step faint.
+			w.getDecorView().setOutlineSpotShadowColor(0x50000000);
+			w.getDecorView().setOutlineAmbientShadowColor(0x50000000);
+		}
 		registerDialog(dialog);
 		installLightScrim(dialog);
 	}
@@ -268,7 +277,7 @@ public final class StyleHelper {
 	// ------------------------------------------------------------------
 
 	/** Same white veil the drawer lays over the screen in light themes. */
-	private static final int LIGHT_DIALOG_SCRIM = 0x66FFFFFF;
+	private static final int LIGHT_DIALOG_SCRIM = 0x8CFFFFFF;
 
 	private static final java.util.WeakHashMap<Activity, Integer> sScrimCount =
 			  new java.util.WeakHashMap<>();
@@ -375,6 +384,20 @@ public final class StyleHelper {
 		return null;
 	}
 
+	/** Decor view of the topmost showing dialog, or null when none is. */
+	public static ViewGroup topDialogRoot() {
+		for (int i = sOpenDialogs.size() - 1; i >= 0; i--) {
+			Dialog d = sOpenDialogs.get(i).get();
+			if (d == null || !d.isShowing()) {
+				sOpenDialogs.remove(i);
+				continue;
+			}
+			View decor = d.getWindow() != null ? d.getWindow().getDecorView() : null;
+			if (decor instanceof ViewGroup) return (ViewGroup) decor;
+		}
+		return null;
+	}
+
 	/**
 	 * In Edge the button-bar highlight (OK, Cancel, Done, Clear, Undo...) is a
 	 * sharp rectangle with the bottom-right corner cut, instead of the
@@ -446,6 +469,23 @@ public final class StyleHelper {
 		// all the way to the drawer's edge.
 		if (container != null)
 			container.setBackgroundColor(edge ? Color.TRANSPARENT : panel);
+		// Edge keeps the container transparent, so it has no outline and casts
+		// no shadow.  Give it one so the drawer edge matches Material.
+		if (edge && light && container != null) {
+			if (container.getElevation() <= 0) container.setElevation(dp(a, 8));
+			final int panelInset = dp(a, 36);
+			container.setOutlineProvider(new ViewOutlineProvider() {
+				@Override
+				public void getOutline(View view, Outline outline) {
+					// The visible Edge panel stops 36dp before the drawer's
+					// edge.  Casting from there keeps one shadow attached to
+					// the white panel instead of a second band in the strip.
+					outline.setRect(0, 0, Math.max(0, view.getWidth() - panelInset),
+							  view.getHeight());
+					outline.setAlpha(1f);
+				}
+			});
+		}
 
 		View body = a.findViewById(R.id.nav_body);
 		if (body != null) {
@@ -471,21 +511,22 @@ public final class StyleHelper {
 		if (a.getResources().getConfiguration().orientation
 				  != Configuration.ORIENTATION_LANDSCAPE) return;
 		if (header != null)
-			header.setPadding(header.getPaddingLeft(), dp(a, 8),
-					  header.getPaddingRight(), dp(a, 8));
+			header.setPadding(header.getPaddingLeft(), dp(a, 2),
+					  header.getPaddingRight(), dp(a, 6));
 		TextView symbol = a.findViewById(R.id.nav_header_symbol);
 		if (symbol != null) {
-			symbol.setTextSize(42);
+			// A bit larger, but still below the status bar inset.
+			symbol.setTextSize(48);
 			ViewGroup.LayoutParams lp = symbol.getLayoutParams();
 			if (lp instanceof ViewGroup.MarginLayoutParams)
-				((ViewGroup.MarginLayoutParams) lp).topMargin = dp(a, 4);
+				((ViewGroup.MarginLayoutParams) lp).topMargin = 0;
 		}
 		TextView name = a.findViewById(R.id.nav_header_name);
 		if (name != null) {
-			name.setTextSize(16);
+			name.setTextSize(18);
 			ViewGroup.LayoutParams lp = name.getLayoutParams();
 			if (lp instanceof ViewGroup.MarginLayoutParams)
-				((ViewGroup.MarginLayoutParams) lp).topMargin = -dp(a, 12);
+				((ViewGroup.MarginLayoutParams) lp).topMargin = -dp(a, 16);
 		}
 	}
 }

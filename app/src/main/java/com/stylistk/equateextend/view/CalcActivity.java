@@ -116,6 +116,7 @@ public class CalcActivity extends AppCompatActivity
 	private Context mAppContext;  //used for toasts and the like
 	private int mStatusBarInset;
 	private int mHeaderBaseTop = -1;
+	private int mHeaderBaseLeft = -1;
 
 	private ResultListFragment mResultListFrag;   //scroll-able history
 	private EditTextDisplay mDisplay;      //main display
@@ -410,13 +411,21 @@ public class CalcActivity extends AppCompatActivity
 				// bars: its background fills the whole window while the
 				// header text and the bottom settings stay clear of them.
 				View nav = findViewById(R.id.nav_container);
-				if (nav != null) nav.setPadding(bars.left, 0, 0, bars.bottom);
+				if (nav != null) nav.setPadding(0, 0, 0, 0);
 				View header = findViewById(R.id.nav_header);
 				if (header != null) {
-					if (mHeaderBaseTop < 0) mHeaderBaseTop = header.getPaddingTop();
-					header.setPadding(header.getPaddingLeft(), mHeaderBaseTop + bars.top,
+					if (mHeaderBaseTop < 0) {
+						mHeaderBaseTop = header.getPaddingTop();
+						mHeaderBaseLeft = header.getPaddingLeft();
+					}
+					header.setPadding(mHeaderBaseLeft + bars.left, mHeaderBaseTop + bars.top,
 							  header.getPaddingRight(), header.getPaddingBottom());
 				}
+				// Inset the body's content, not its background, so the panel
+				// colour continues under a side or bottom navigation bar.
+				View navBody = findViewById(R.id.nav_body);
+				if (navBody != null)
+					navBody.setPadding(bars.left, 0, 0, bars.bottom);
 				if (mRefreshIcon != null) {
 					ViewGroup.LayoutParams lp = mRefreshIcon.getLayoutParams();
 					if (lp instanceof FrameLayout.LayoutParams) {
@@ -475,7 +484,7 @@ public class CalcActivity extends AppCompatActivity
 			// In light mode the main screen is veiled white instead of being
 			// darkened, so the whole surface stays light behind the drawer.
 			((DrawerLayout) drawerRoot).setScrimColor(
-					  ThemeHelper.isLight(this) ? 0x66FFFFFF : 0x99000000);
+					  ThemeHelper.isLight(this) ? 0x8CFFFFFF : 0x99000000);
 		}
 
 		//either get old calc or create a new one
@@ -911,35 +920,38 @@ public class CalcActivity extends AppCompatActivity
 	 * Helper function to setup the dialog used to reset the calculator.
 	 */
 	private void resetDialog() {
-		new AlertDialog.Builder(mAppContext, R.style.AppTheme_Dialog)
-				  .setTitle(getText(R.string.reset_title))
-				  .setTitle(getText(R.string.reset_title))
-				  .setItems(new CharSequence[]
-										{getText(R.string.reset_clear_history), getText(R.string.reset_factory)},
-							 new DialogInterface.OnClickListener() {
-								 public void onClick(DialogInterface dialog, int which) {
-									 // The 'which' argument contains the index position
-									 // of the selected item
-									 switch (which) {
-										 case 0:
-											 clearHistory();
-											 break;
-										 case 1:
-											 new AlertDialog.Builder(mAppContext, R.style.AppTheme_Dialog)
-														.setMessage(getText(R.string.reset_factory_msg))
-														.setPositiveButton(android.R.string.yes, new DialogInterface.OnClickListener() {
-															public void onClick(DialogInterface dialog, int which) {
-																resetCalculator();
-															}})
-														.setNegativeButton(android.R.string.cancel, new DialogInterface.OnClickListener() {
-															public void onClick(DialogInterface dialog, int which) {}})
-														.show();
-											 break;
-									 }
-								 }
-							 })
-				  .setNegativeButton(android.R.string.cancel, null) // null cancels dialog
-				  .create().show();
+		CharSequence[] options = {
+				  getText(R.string.reset_clear_history),
+				  getText(R.string.reset_factory)
+		};
+		CharSequence[] rows = new CharSequence[options.length];
+		for (int i = 0; i < options.length; i++) rows[i] = "\u00BB " + options[i];
+
+		AlertDialog.Builder builder = new AlertDialog.Builder(mAppContext, R.style.AppTheme_Dialog);
+		builder.setCustomTitle(ViewUtils.createDialogHeader(mAppContext, getText(R.string.reset_title)));
+		// Same row layout and spacing as the unit overflow dialog.
+		android.widget.ArrayAdapter<CharSequence> adapter = new android.widget.ArrayAdapter<>(
+				  mAppContext, R.layout.dialog_unit_list_item, R.id.unit_list_item_text, rows);
+		builder.setAdapter(adapter, (dialog, which) -> {
+			if (which == 0) {
+				clearHistory();
+			} else {
+				AlertDialog confirm = new AlertDialog.Builder(mAppContext, R.style.AppTheme_Dialog)
+						  .setMessage(getText(R.string.reset_factory_msg))
+						  .setPositiveButton(android.R.string.yes, (d, w) -> resetCalculator())
+						  .setNegativeButton(android.R.string.cancel, null)
+						  .create();
+				confirm.show();
+				StyleHelper.applyDialog(confirm);
+				ViewUtils.applyDialogSideMargin(confirm, mAppContext, 36);
+			}
+		});
+		builder.setNegativeButton(android.R.string.cancel, null);
+		AlertDialog dialog = builder.create();
+		dialog.show();
+		StyleHelper.applyDialog(dialog);
+		if (dialog.getListView() != null) dialog.getListView().setDividerHeight(0);
+		ViewUtils.applyDialogSideMargin(dialog, mAppContext, 36);
 	}
 
 	/**
@@ -972,6 +984,19 @@ public class CalcActivity extends AppCompatActivity
 		ViewUtils.toastCentered("Calculator reset", mAppContext);
 	}
 
+	/**
+	 * 6dp of air above the first version line.  Both About and What's New
+	 * start with the changelog, so this is a plain top padding on the message.
+	 */
+	private void addSpaceAboveFirstVersion(AlertDialog dialog) {
+		if (dialog == null) return;
+		TextView message = dialog.findViewById(android.R.id.message);
+		if (message == null) return;
+		message.setPadding(message.getPaddingLeft(),
+				  message.getPaddingTop() + ViewUtils.dpToPx(this, 6),
+				  message.getPaddingRight(), message.getPaddingBottom());
+	}
+
 	/** The changelog with its version lines bold and dark grey. */
 	private CharSequence styleChangelog(String raw) {
 		SpannableStringBuilder styled = new SpannableStringBuilder(raw);
@@ -985,6 +1010,9 @@ public class CalcActivity extends AppCompatActivity
 						  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 				styled.setSpan(new ForegroundColorSpan(0xFF444444), start, end,
 						  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+				// One point larger than the body text (16sp -> 17sp).
+				styled.setSpan(new android.text.style.RelativeSizeSpan(17f / 16f),
+						  start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}
 			start = end + 1;
 		}
@@ -1029,6 +1057,7 @@ public class CalcActivity extends AppCompatActivity
 			whatsNewDialog.show();
 			StyleHelper.applyDialog(whatsNewDialog);
 			ViewUtils.applyDialogSideMargin(whatsNewDialog, this, 36);
+			addSpaceAboveFirstVersion(whatsNewDialog);
 
 			SharedPreferences.Editor editor = sharedPref.edit();
 
@@ -1336,6 +1365,7 @@ public class CalcActivity extends AppCompatActivity
 					aboutDialog.show();
 					StyleHelper.applyDialog(aboutDialog);
 					ViewUtils.applyDialogSideMargin(aboutDialog, mAppContext, 36);
+					addSpaceAboveFirstVersion(aboutDialog);
 					// The platform divider under the title reads as a pale
 					// yellow line on the amber dialog; this dialog has enough
 					// spacing without it.
@@ -1623,10 +1653,32 @@ public class CalcActivity extends AppCompatActivity
 				&& rawY >= loc[1] && rawY <= loc[1] + mKeypad.getHeight();
 	}
 
+	/**
+	 * How far the refresh icon may slide before it reaches the solution text
+	 * field (or the preview above it).  The icon's bottom is its layout top
+	 * plus the pull, so leave a small gap above the first visible row.
+	 */
+	private int maxRefreshPull() {
+		int fieldTop = Integer.MAX_VALUE;
+		int[] loc = new int[2];
+		for (int id : new int[]{ R.id.resultPreview, R.id.textDisplay }) {
+			View v = findViewById(id);
+			if (v == null || v.getVisibility() != View.VISIBLE || v.getHeight() <= 0) continue;
+			v.getLocationOnScreen(loc);
+			if (loc[1] < fieldTop) fieldTop = loc[1];
+		}
+		if (fieldTop == Integer.MAX_VALUE) return mMaxPull;
+		int iconTop = mRefreshIcon.getTop() > 0 ? mRefreshIcon.getTop() : mStatusBarInset;
+		int limit = fieldTop - iconTop - ViewUtils.dpToPx(this, 4);
+		return Math.max(0, Math.min(mMaxPull, limit));
+	}
+
 	/** Slide the refresh icon down from the top edge in step with the drag. */
 	private void updateRefreshIcon(float dy) {
 		float pull = Math.min(dy, mMaxPull);
-		float progress = Math.min(1f, dy / mRefreshThreshold);
+		// Stop above the solution field instead of sliding over it.
+		pull = Math.min(pull, maxRefreshPull());
+		float progress = Math.min(1f, pull / mRefreshThreshold);
 		mRefreshIcon.animate().cancel();
 		mRefreshIcon.setVisibility(View.VISIBLE);
 		// The icon is GONE while idle, so measure it now to get its height.
@@ -1634,6 +1686,17 @@ public class CalcActivity extends AppCompatActivity
 				View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
 		mRefreshIconHeight = mRefreshIcon.getMeasuredHeight();
 		mRefreshIcon.setAlpha(1f);
+		// Landscape splits the screen: keep the icon over the keypad side
+		// instead of the middle of the whole screen.
+		float dx = 0f;
+		if (getResources().getConfiguration().orientation
+				  == Configuration.ORIENTATION_LANDSCAPE && mKeypad != null) {
+			int[] loc = new int[2];
+			mKeypad.getLocationOnScreen(loc);
+			dx = loc[0] + mKeypad.getWidth() / 2f
+					  - getWindow().getDecorView().getWidth() / 2f;
+		}
+		mRefreshIcon.setTranslationX(dx);
 		// Starts fully above the top edge (translationY = -height) and flies
 		// in as the pull grows.
 		mRefreshIcon.setTranslationY(pull - mRefreshIconHeight);

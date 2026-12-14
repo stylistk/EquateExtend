@@ -111,9 +111,9 @@
       <item name="android:textColorAlertDialogListItem">#000000</item>
       <!-- Light theme: no dim behind dialogs. -->
       <item name="android:backgroundDimEnabled">false</item>
-      <!-- No window shadow: the platform one always ends on a visible grey
-           step and kept reading as a second rectangle behind the dialog. -->
-      <item name="android:windowElevation">0dp</item>
+      <!-- Light theme window shadow.  Kept short and faint so the step at
+           the surface edge is barely visible; StyleHelper sets its colour. -->
+      <item name="android:windowElevation">3dp</item>
    </style>
 
    <!-- Light variant used by screens that must turn white in light theme. -->

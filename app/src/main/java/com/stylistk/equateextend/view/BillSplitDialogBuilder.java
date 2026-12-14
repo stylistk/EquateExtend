@@ -66,11 +66,20 @@ public class BillSplitDialogBuilder {
 	private Button mActionButton;
 	private boolean mCanUndo;
 	private boolean mSuppressUndoReset;
+	// Suppresses the content-driven refit while CLEAR/UNDO rebuilds rows, so
+	// the dialog does not resize between the intermediate states.
+	private boolean mBatching;
 	private String mUndoSubtotal;
 	private String mUndoTax;
 	private String mUndoTip;
 	private int mUndoPeople;
+	private String mUndoCode;
+	private String mUndoConvertCode;
 	private List<String[]> mUndoItems;
+	// State at open, so CLEAR can undo this session's changes and stay inert
+	// when nothing changed.
+	private String mInitialCode;
+	private String mInitialConvertCode;
 
 	private boolean mProportional;
 	private int mPeople = 2;
@@ -142,6 +151,8 @@ public class BillSplitDialogBuilder {
 		mConvertCode = mPrefs.getString(PREF_CONVERT_CURRENCY,
 				CurrencyHelper.getHomeCode(mContext));
 		mSymbol = CurrencyHelper.symbolFor(mCode);
+		mInitialCode = mCode;
+		mInitialConvertCode = mConvertCode;
 		mProportional = mPrefs.getBoolean(PREF_MODE, false);
 
 		AlertDialog.Builder builder = new AlertDialog.Builder(mContext, R.style.AppTheme_Dialog);
@@ -226,18 +237,43 @@ public class BillSplitDialogBuilder {
 	// ------------------------------------------------------------- clear/undo
 
 	private void onClearOrUndo() {
+		mBatching = true;
 		if (mCanUndo) {
 			mSuppressUndoReset = true;
 			restoreEntries();
 			mSuppressUndoReset = false;
 			setCanUndo(false);
 		} else {
+			// Nothing entered and nothing changed: CLEAR stays inert instead
+			// of flipping to UNDO and resizing the dialog.
+			if (!hasChangesToClear()) {
+				mBatching = false;
+				return;
+			}
 			snapshotEntries();
 			mSuppressUndoReset = true;
 			clearEntries();
 			mSuppressUndoReset = false;
 			setCanUndo(true);
 		}
+		mBatching = false;
+		recalc();
+	}
+
+	/** Whether CLEAR would actually change anything. */
+	private boolean hasChangesToClear() {
+		if (!text(mSubtotal).trim().isEmpty()) return true;
+		if (!text(mTax).trim().isEmpty()) return true;
+		if (!text(mTip).trim().isEmpty()) return true;
+		if (mPeople != 2) return true;
+		if (mCode != null && !mCode.equals(mInitialCode)) return true;
+		if (mConvertCode != null && !mConvertCode.equals(mInitialConvertCode)) return true;
+		if (mItems.size() != 2) return true;
+		for (ItemRow row : mItems) {
+			if (!text(row.name).trim().isEmpty()) return true;
+			if (!text(row.amount).trim().isEmpty()) return true;
+		}
+		return false;
 	}
 
 	private void setCanUndo(boolean canUndo) {
@@ -250,6 +286,8 @@ public class BillSplitDialogBuilder {
 		mUndoTax = text(mTax);
 		mUndoTip = text(mTip);
 		mUndoPeople = mPeople;
+		mUndoCode = mCode;
+		mUndoConvertCode = mConvertCode;
 		mUndoItems = new ArrayList<>();
 		for (ItemRow row : mItems)
 			mUndoItems.add(new String[]{text(row.name), text(row.amount)});
@@ -261,10 +299,11 @@ public class BillSplitDialogBuilder {
 		if (mTip != null) mTip.setText("");
 		mPeople = 2;
 		updatePeople();
+		applyCurrency(mInitialCode);
+		applyConvertCurrency(mInitialConvertCode);
 		clearItemRows();
 		addItemRow();
 		addItemRow();
-		recalc();
 	}
 
 	private void restoreEntries() {
@@ -274,6 +313,8 @@ public class BillSplitDialogBuilder {
 		if (mTip != null) mTip.setText(mUndoTip);
 		mPeople = mUndoPeople;
 		updatePeople();
+		applyCurrency(mUndoCode);
+		applyConvertCurrency(mUndoConvertCode);
 		clearItemRows();
 		for (String[] item : mUndoItems) {
 			addItemRow();
@@ -282,7 +323,6 @@ public class BillSplitDialogBuilder {
 			row.amount.setText(item[1]);
 		}
 		if (mItems.isEmpty()) addItemRow();
-		recalc();
 	}
 
 	private void clearItemRows() {
@@ -357,13 +397,25 @@ public class BillSplitDialogBuilder {
 	}
 
 	private void setCurrency(String code) {
+		applyCurrency(code);
+		recalc();
+	}
+
+	/** Update the currency UI and preference without recomputing. */
+	private void applyCurrency(String code) {
+		if (code == null) code = CurrencyHelper.getHomeCode(mContext);
 		mCode = code;
 		mSymbol = CurrencyHelper.symbolFor(code);
 		if (mPrefs != null) mPrefs.edit().putString(PREF_CURRENCY, code).apply();
 		if (mSymbolChip != null) mSymbolChip.setText(mSymbol + " \u25BE");
 		updateHomeResetAlpha(mBillReset, mCode);
 		for (TextView view : mMoneySymbols) view.setText(mSymbol);
-		recalc();
+	}
+
+	private void applyConvertCurrency(String code) {
+		if (code == null) code = CurrencyHelper.getHomeCode(mContext);
+		mConvertCode = code;
+		if (mPrefs != null) mPrefs.edit().putString(PREF_CONVERT_CURRENCY, code).apply();
 	}
 
 	private View buildTabs() {
@@ -881,7 +933,7 @@ public class BillSplitDialogBuilder {
 		}
 		// Switching pages can leave the dialog taller than needed; settle it
 		// to the new content on the next layout.
-		if (mScroll != null) ViewUtils.refitScrollContent(mScroll, 0.8f);
+		if (mScroll != null && !mBatching) ViewUtils.refitScrollContent(mScroll, 0.8f);
 	}
 
 	private void recalcEven(double tax, double tipPct) {

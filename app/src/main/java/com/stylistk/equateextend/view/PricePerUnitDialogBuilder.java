@@ -66,7 +66,13 @@ public class PricePerUnitDialogBuilder {
 	private Button mActionButton;
 	private boolean mCanUndo;
 	private boolean mRestoring;
+	// Suppresses the content-driven refit while CLEAR/UNDO rebuilds rows.
+	private boolean mBatching;
 	private List<RowState> mUndoRows = new ArrayList<>();
+	private String mUndoDimension;
+	// State at open, so CLEAR undoes this session's changes and stays inert
+	// when nothing changed.
+	private final String mInitialDimension;
 
 	private static class RowState {
 		final String price;
@@ -120,6 +126,7 @@ public class PricePerUnitDialogBuilder {
 				break;
 			}
 		}
+		mInitialDimension = mDimension;
 	}
 
 	private static final String[] DIMENSIONS = {
@@ -267,18 +274,38 @@ public class PricePerUnitDialogBuilder {
 	// ------------------------------------------------------------- clear/undo
 
 	private void onClearOrUndo() {
+		mBatching = true;
 		if (mCanUndo) {
 			mRestoring = true;
 			restoreRows();
 			mRestoring = false;
 			setCanUndo(false);
 		} else {
+			// Nothing entered and nothing changed: CLEAR stays inert.
+			if (!hasChangesToClear()) {
+				mBatching = false;
+				return;
+			}
 			snapshotRows();
 			mRestoring = true;
 			clearRows();
 			mRestoring = false;
 			setCanUndo(true);
 		}
+		mBatching = false;
+		recalc();
+	}
+
+	/** Whether CLEAR would actually change anything. */
+	private boolean hasChangesToClear() {
+		if (!mDimension.equals(mInitialDimension)) return true;
+		if (mRows.size() != 2) return true;
+		for (Row row : mRows) {
+			if (!text(row.price).isEmpty()) return true;
+			if (!text(row.amount).isEmpty()) return true;
+			if (row.unitIndex != 0) return true;
+		}
+		return false;
 	}
 
 	private void setCanUndo(boolean canUndo) {
@@ -287,20 +314,22 @@ public class PricePerUnitDialogBuilder {
 	}
 
 	private void snapshotRows() {
+		mUndoDimension = mDimension;
 		mUndoRows = new ArrayList<>();
 		for (Row row : mRows)
 			mUndoRows.add(new RowState(text(row.price), text(row.amount), row.unitIndex));
 	}
 
 	private void clearRows() {
+		setDimension(mInitialDimension);
 		mRowsContainer.removeAllViews();
 		mRows.clear();
 		addRow();
 		addRow();
-		recalc();
 	}
 
 	private void restoreRows() {
+		if (mUndoDimension != null) setDimension(mUndoDimension);
 		mRowsContainer.removeAllViews();
 		mRows.clear();
 		for (RowState state : mUndoRows) {
@@ -312,7 +341,14 @@ public class PricePerUnitDialogBuilder {
 			row.amount.setText(state.amount);
 		}
 		if (mRows.isEmpty()) addRow();
-		recalc();
+	}
+
+	/** Switch the active dimension and redraw its chip, without recalculating. */
+	private void setDimension(String dimension) {
+		if (dimension == null || dimension.equals(mDimension)) return;
+		mDimension = dimension;
+		mPrefs.edit().putString(PREF_DIMENSION, mDimension).apply();
+		updateDimensionChip();
 	}
 
 	private View buildTitleRow() {
@@ -606,7 +642,7 @@ public class PricePerUnitDialogBuilder {
 						0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 				mResultLines.addView(line);
 			}
-			if (mScroll != null) ViewUtils.refitScrollContent(mScroll, 0.8f);
+			if (mScroll != null && !mBatching) ViewUtils.refitScrollContent(mScroll, 0.8f);
 			return;
 		}
 
@@ -678,7 +714,7 @@ public class PricePerUnitDialogBuilder {
 					.append(" / ").append(display.name)
 					.append(' ').append(suffix).append('\n');
 		}
-		if (mScroll != null) ViewUtils.refitScrollContent(mScroll, 0.8f);
+		if (mScroll != null && !mBatching) ViewUtils.refitScrollContent(mScroll, 0.8f);
 	}
 
 	private void shareSummary() {

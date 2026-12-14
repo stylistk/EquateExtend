@@ -3,7 +3,11 @@ package com.stylistk.equateextend.view;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.util.AttributeSet;
+
+import androidx.core.content.ContextCompat;
 
 import com.stylistk.equateextend.R;
 
@@ -23,6 +27,11 @@ public class ConvertButton extends SecondaryTextButton {
 	private float mArrowTextY;
 
 	private boolean mUnderline = true;
+
+	// While currency rates load, the key draws a reload icon instead of its
+	// label.  The icon is tinted with the same state colour as the text.
+	private boolean mUpdating;
+	private long mUpdateStart;
 
 	//stable design text size, set from onSizeChanged so layoutText() always
 	//measures against a known size instead of a paint size that may have been
@@ -45,6 +54,18 @@ public class ConvertButton extends SecondaryTextButton {
 	private float designTextSize() {
 		return (mDesignTextSize > 0 ? mDesignTextSize : getPaint().getTextSize())
 				  * sizeFactor();
+	}
+
+	/** Show a reload icon in place of the unit label while rates load. */
+	public void setUpdating(boolean updating) {
+		if (mUpdating == updating) return;
+		mUpdating = updating;
+		if (updating) mUpdateStart = SystemClock.uptimeMillis();
+		invalidate();
+	}
+
+	public boolean isUpdating() {
+		return mUpdating;
 	}
 
 	public ConvertButton(Context context, AttributeSet attrs) {
@@ -228,11 +249,38 @@ public class ConvertButton extends SecondaryTextButton {
 	}
 
 
+	/** Centre the reload glyph and tint it like the key's current text. */
+	private void drawUpdatingIcon(Canvas canvas) {
+		// Same drawable and intrinsic size as the pull-to-refresh icon, so the
+		// key version stays visually quiet instead of filling the key.
+		Drawable icon = ContextCompat.getDrawable(getContext(), android.R.drawable.ic_popup_sync);
+		if (icon == null || getWidth() <= 0 || getHeight() <= 0) return;
+		icon = icon.mutate();
+		int size = Math.max(icon.getIntrinsicWidth(), icon.getIntrinsicHeight());
+		if (size <= 0) size = ViewUtils.dpToPx(getContext(), 24);
+		int cx = getWidth() / 2;
+		int cy = getHeight() / 2;
+		icon.setBounds(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2);
+		androidx.core.graphics.drawable.DrawableCompat.setTint(icon, getCurrentTextColor());
+		// One slow turn every three seconds while the update runs.
+		float angle = (SystemClock.uptimeMillis() - mUpdateStart) % 3000L
+				  * 360f / 3000f;
+		int saved = canvas.save();
+		canvas.rotate(angle, cx, cy);
+		icon.draw(canvas);
+		canvas.restoreToCount(saved);
+		postInvalidateOnAnimation();
+	}
+
 	/**
 	 * Overloaded method, will be called by onDraw in SecondaryTextButton
 	 */
 	@Override
 	protected void drawMainText(Canvas canvas) {
+		if (mUpdating) {
+			drawUpdatingIcon(canvas);
+			return;
+		}
 		CharSequence cs = getText();
 		String text = cs == null ? "" : cs.toString();
 		// Recompute before every draw.  The divided ("USD/[1953]") layout

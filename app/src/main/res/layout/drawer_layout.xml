@@ -94,6 +94,7 @@
                android:layout_width="match_parent"
                android:layout_height="wrap_content"
                android:background="#000000"
+               app:itemIconPadding="16dp"
                app:itemIconTint="#FFFFFF"
                app:itemTextColor="#FFFFFF"
                app:menu="@menu/activity_main_settings"/>

@@ -283,11 +283,13 @@ public class ConvKeysFragment extends Fragment implements OnConvertKeyUpdateFini
             return;
         displayText = textPrefix + displayText;
 
-        if (mUnitType.containsDynamicUnits() && mUnitType.isUpdating())
-            if (mUnitType.isUnitDynamic(buttonPos) && isAdded())
-                displayText = (String) getText(R.string.word_updating);
+        boolean updating = mUnitType.containsDynamicUnits() && mUnitType.isUpdating()
+                && mUnitType.isUnitDynamic(buttonPos) && isAdded();
+        if (updating) displayText = "";
 
         Button button = mConvButton.get(buttonPos);
+        if (button instanceof ConvertButton)
+            ((ConvertButton) button).setUpdating(updating);
         button.setText(displayText);
         button.setHovered(!textPrefix.equals(""));
 

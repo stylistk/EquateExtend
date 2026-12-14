@@ -117,14 +117,15 @@ public class RateSourceDialogBuilder {
         // The glyph is nudged further from the edge so its margin matches
         // the left-hand text margin.
         int refreshSize = ViewUtils.dpToPx(mContext, 22);
-        int refreshRightPad = ViewUtils.dpToPx(mContext, 22);
+        int refreshRightPad = ViewUtils.dpToPx(mContext, 18);
+        int refreshTopPad = ViewUtils.dpToPx(mContext, 4);
         refreshBtn.setLayoutParams(new LinearLayout.LayoutParams(
                 refreshSize + refreshRightPad, refreshSize));
-        refreshBtn.setPadding(0, 0, refreshRightPad, 0);
+        refreshBtn.setPadding(0, refreshTopPad, refreshRightPad, 0);
         // The padding pushes the glyph left of the view center, so spin
         // around the glyph's own center instead of the padded view's.
         refreshBtn.setPivotX(refreshSize / 2f);
-        refreshBtn.setPivotY(refreshSize / 2f);
+        refreshBtn.setPivotY((refreshSize + refreshTopPad) / 2f);
         refreshBtn.setOnClickListener(v -> runHealthCheck());
         mRefreshButton = refreshBtn;
         titleRow.addView(refreshBtn);
@@ -148,7 +149,7 @@ public class RateSourceDialogBuilder {
 
         TextView rateLabel = new TextView(mContext);
         rateLabel.setText("Rate sources:");
-        rateLabel.setTextSize(18);
+        rateLabel.setTextSize(19);
         rateLabel.setTypeface(null, android.graphics.Typeface.BOLD);
         rateLabel.setTextColor(Color.BLACK);
         rateLabel.setPadding(24, 8, 0, 4);
@@ -281,6 +282,10 @@ public class RateSourceDialogBuilder {
             rowViews.add(row);
             index++;
         }
+        // Rows rebuilt after a health check are fresh views, so Edge styling
+        // (its 24dp checkbox) must be applied again or they fall back to the
+        // Material checkbox and the rows grow.
+        StyleHelper.applyTree(section);
     }
 
     /**
@@ -299,7 +304,12 @@ public class RateSourceDialogBuilder {
         LinearLayout row = new LinearLayout(mContext);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        row.setPadding(24, 6, 24, 6);
+        // 2dp more top and bottom than the old 6dp: the health glyph then
+        // fits inside the row instead of stretching it when it appears.
+        row.setPadding(24, 8, 24, 8);
+        // Same row pitch in both styles: Edge's 24dp checkbox is shorter than
+        // Material's, so without a floor its rows sit closer together.
+        row.setMinimumHeight(ViewUtils.dpToPx(mContext, 38));
 
         CheckBox cb = new CheckBox(mContext);
         cb.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
@@ -321,13 +331,19 @@ public class RateSourceDialogBuilder {
 
         // Health indicator: green check = working, red alert = failed.
         TextView healthIcon = new TextView(mContext);
-        healthIcon.setTextSize(15);
+        healthIcon.setTextSize(17);
+        healthIcon.setGravity(android.view.Gravity.CENTER);
         // The glyph's extra font padding is what stretched the row.
         healthIcon.setIncludeFontPadding(false);
         healthIcon.setPadding(4, 0, ViewUtils.dpToPx(mContext, 12), 0);
+        // Always reserve the same space (it is only invisible, not gone), so
+        // the name and checkbox do not shift when a health symbol appears.
+        // A fixed height keeps the glyph from ever stretching the row.  Edge
+        // swaps in its own 24dp checkbox, which is shorter than Material's,
+        // so without this the row still grew there when the symbol appeared.
         LinearLayout.LayoutParams healthParams =
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT);
+                new LinearLayout.LayoutParams(ViewUtils.dpToPx(mContext, 34),
+                        ViewUtils.dpToPx(mContext, 24));
         healthIcon.setLayoutParams(healthParams);
         updateHealthIcon(healthIcon, key);
 
@@ -523,7 +539,7 @@ public class RateSourceDialogBuilder {
         if (mSourceFailed.contains(key)) {
             icon.setText("\u26A0"); // warning sign (solid triangle)
             icon.setTextColor(0xFFCC0000);
-            icon.setTextSize(18);
+            icon.setTextSize(17);
             icon.setVisibility(View.VISIBLE);
             return;
         }
@@ -531,15 +547,15 @@ public class RateSourceDialogBuilder {
         if (healthy != null && healthy) {
             icon.setText("\u2713"); // check mark
             icon.setTextColor(0xFF00AA00);
-            icon.setTextSize(18);
+            icon.setTextSize(17);
             icon.setVisibility(View.VISIBLE);
         } else if (healthy != null && !healthy) {
             icon.setText("\u26A0");
             icon.setTextColor(0xFFCC0000);
-            icon.setTextSize(18);
+            icon.setTextSize(17);
             icon.setVisibility(View.VISIBLE);
         } else {
-            icon.setVisibility(View.GONE);
+            icon.setVisibility(View.INVISIBLE);
         }
     }
 

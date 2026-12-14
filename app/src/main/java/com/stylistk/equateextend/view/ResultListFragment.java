@@ -15,6 +15,8 @@ import android.widget.ArrayAdapter;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.ContextCompat;
+
 import com.stylistk.equateextend.Calculator;
 import com.stylistk.equateextend.R;
 import com.stylistk.equateextend.Result;
@@ -76,6 +78,12 @@ public class ResultListFragment extends ListFragment {
 		//remove grey dividers above and below each history entry
 		getListView().setDivider(null);
 		getListView().setDividerHeight(0);
+		// Soft edge cue when there is more history above or below.
+		int background = ContextCompat.getColor(getActivity(), R.color.app_background);
+		getListView().setBackgroundColor(background);
+		getListView().setCacheColorHint(background);
+		getListView().setVerticalFadingEdgeEnabled(true);
+		getListView().setFadingEdgeLength(ViewUtils.dpToPx(getActivity(), 12));
 	}
 
 	private class ResultAdapter extends ArrayAdapter<Result> {
@@ -138,14 +146,18 @@ public class ResultListFragment extends ListFragment {
 			String answer = result.getAnswerText();
 			String unit = result.containsUnits() ? result.getAnswerUnitText() : "";
 			SpannableStringBuilder text = new SpannableStringBuilder(answer);
-			int solutionColor = 0xFFB99900;
+			// The equals key's highlight amber: bright in light themes, the
+			// deeper amber in dark ones.
+			int solutionColor = ContextCompat.getColor(getActivity(),
+					  R.color.equal_button_highlight);
 			text.setSpan(new ForegroundColorSpan(solutionColor), 0, text.length(),
 					  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			if (!unit.isEmpty()) {
 				int start = text.length();
 				text.append(" ").append(unit);
-				text.setSpan(new ForegroundColorSpan(0xFF808080), start, text.length(),
-						  Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+				text.setSpan(new ForegroundColorSpan(
+						  ContextCompat.getColor(getActivity(), R.color.prev_result_text)),
+						  start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 			}
 			return text;
 		}

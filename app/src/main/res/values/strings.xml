@@ -63,7 +63,7 @@
    <string name="whats_new_title">"What's New"</string>
    <string name="forked_from">A fork of EvanRespaut&#8217;s Equate.</string>
 
-   <string name="click_another_unit">Click a different unit to perform a conversion.</string>
+   <string name="click_another_unit">Select a different unit to perform a conversion.</string>
 
    <string name="reset_title">Clear calculator?</string>
    <string name="reset_clear_history">Clear all history</string>
@@ -110,6 +110,8 @@
    <color name="equal_button_pressed">#E6E6E6</color>
    <color name="equal_button_text_normal">#FFBB00</color>
    <color name="equal_button_text_pressed">#232323</color>
+   <!-- The flash/highlight amber of the equals key, not its resting text. -->
+   <color name="equal_button_highlight">#FFCF55</color>
 
    <color name="clear_button_pressed">#E6E6E6</color>
 
@@ -127,8 +129,12 @@
    <color name="conv_button_pressed">#FFBB00</color>
 
 
-   <color name="button_secondary_text">#999999</color>
-   <color name="equals_secondary_text_color_normal">#999999</color>
+   <!-- Halfway between the unit key background (#F5F5F5) and the operator
+        key glyph grey (#909090).  Dark themes override each use below. -->
+   <color name="secondary_grey">#C3C3C3</color>
+
+   <color name="button_secondary_text">@color/secondary_grey</color>
+   <color name="equals_secondary_text_color_normal">@color/secondary_grey</color>
 
 
    <color name="button_text_normal">#000000</color>
@@ -151,9 +157,9 @@
    <color name="prev_result_text">#808080</color>
    <color name="prev_result_text_pressed">#000000</color>
 
-   <color name="prev_result_text_timestamp">#606060</color>
+   <color name="prev_result_text_timestamp">@color/secondary_grey</color>
 
-   <color name="history_unit_desc">#999999</color>
+   <color name="history_unit_desc">@color/secondary_grey</color>
 
    <color name="preview_text_color">#FFBB00</color>
    <color name="preview_si_suffix_text_color">#FFBB00</color>
@@ -211,4 +217,6 @@
    <string name="rate_source_health_checking">Checking sources…</string>
    <string name="rate_source_auto_updated">Rates auto-updated with new source selection.</string>
    <string name="ok">OK</string>
+   <string name="history_handle_hide_keypad">Hide keypad</string>
+   <string name="history_handle_show_keypad">Show keypad</string>
 </resources>
