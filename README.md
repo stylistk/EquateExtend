@@ -13,6 +13,13 @@ Equate Extend is an open source unit converting calculator designed for efficien
 
 For example, to convert 1/4 cup into tablespoons, type 1÷4, tap cup, and then tap tbsp. To convert BTC to USD, type your value, tap BTC, and then tap USD.
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="180" alt="Equate Extend screenshot 5" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="180" alt="Equate Extend screenshot 6" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="180" alt="Equate Extend screenshot 7" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="180" alt="Equate Extend screenshot 8" />
+</p>
+
 This is a fork of [Equate](https://github.com/EvanRespaut/Equate) by Evan Respaut, with a redesigned interface, consolidated functions, a theme selector, and a fixed and improved currency rate system. Rates refresh at most every 90 minutes, or on demand by switching to the currency category or swiping down on the keypad.
 
 ## Features
