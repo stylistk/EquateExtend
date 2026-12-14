@@ -82,8 +82,8 @@ public class UnitHistCurrency extends Unit {
 		return temp.toLowerCase(Locale.US) + GENERIC_SUFFIX;
 	}
 
-	public String getPreviousLowercaseLongName() {
-		return getLongName(mPreviousYearIndex).toLowerCase(Locale.US);
+	public String getPreviousDisplayLongName() {
+		return displayLongName(getLongName(mPreviousYearIndex));
 	}
 
 	public String getPreviousShortName() {

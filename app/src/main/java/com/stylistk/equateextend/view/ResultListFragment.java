@@ -18,10 +18,14 @@ import android.widget.Toast;
 import androidx.core.content.ContextCompat;
 
 import com.stylistk.equateextend.Calculator;
+import com.stylistk.equateextend.CurrencyHelper;
 import com.stylistk.equateextend.R;
 import com.stylistk.equateextend.Result;
 
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 public class ResultListFragment extends ListFragment {
 	//this is for communication with the parent activity
@@ -86,6 +90,19 @@ public class ResultListFragment extends ListFragment {
 		getListView().setFadingEdgeLength(ViewUtils.dpToPx(getActivity(), 12));
 	}
 
+	/**
+	 * Two right-aligned lines, date above time, in the notation of the
+	 * home currency's country.
+	 */
+	private CharSequence formatTimestamp(long millis) {
+		Locale locale = CurrencyHelper.localeFor(
+				  CurrencyHelper.getHomeCode(getActivity()));
+		Date date = new Date(millis);
+		String day = DateFormat.getDateInstance(DateFormat.SHORT, locale).format(date);
+		String time = DateFormat.getTimeInstance(DateFormat.SHORT, locale).format(date);
+		return day + "\n" + time;
+	}
+
 	private class ResultAdapter extends ArrayAdapter<Result> {
 		ResultAdapter(List<Result> prevTest) {
 			super(getActivity(), 0, prevTest);
@@ -118,9 +135,9 @@ public class ResultListFragment extends ListFragment {
 				textViewUnitDesc.setVisibility(View.VISIBLE);
 
 				//see if the result was dynamic and therefore has a timestamp to display
-				String timestamp = result.getTimestamp();
-				if (!timestamp.equals("")){
-					textViewUnitTimestamp.setText(timestamp);
+				long timestamp = result.getTimestampMillis();
+				if (timestamp > 0){
+					textViewUnitTimestamp.setText(formatTimestamp(timestamp));
 					textViewUnitTimestamp.setVisibility(View.VISIBLE);
 				}
 			} else {

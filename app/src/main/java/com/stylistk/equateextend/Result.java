@@ -7,9 +7,6 @@ import com.stylistk.equateextend.unit.UnitHistCurrency;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.text.DateFormat;
-import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.Locale;
 
 public class Result {
@@ -24,6 +21,7 @@ public class Result {
 	private static final String JSON_UNIT_TYPE_KEY = "unit_type_key";
 	private static final String JSON_CONTAINS_UNITS = "contains_units";
 	private static final String JSON_TIMESTAMP = "timestamp";
+	private static final String JSON_HAS_DYNAMIC_UNIT = "has_dynamic_unit";
 
 
 	private String mQuery;
@@ -37,6 +35,9 @@ public class Result {
 	private String mUnitTypeKey;
 	boolean mContainsUnits;
 	private long mTimestamp;
+	// Only a conversion that touches a live currency has a meaningful
+	// timestamp; the other unit types have no update time.
+	private boolean mHasDynamicUnit;
 
 	public Result(String query, String answer) {
 		setQueryWithSep(query);
@@ -45,6 +46,7 @@ public class Result {
 		mAnswerUnitPosInUnitArray = -1;
 		mContainsUnits = false;
 		mTimestamp = 0;
+		mHasDynamicUnit = false;
 		mQueryUnitText = "";
 		mAnswerUnitText = "";
 		mQueryUnitTextLong = "";
@@ -63,7 +65,11 @@ public class Result {
 		mQueryUnitTextLong = json.getString(JSON_QUERY_UNIT_TEXT_LONG);
 		mUnitTypeKey = json.getString(JSON_UNIT_TYPE_KEY);
 		mContainsUnits = json.getBoolean(JSON_CONTAINS_UNITS);
-		mTimestamp = json.getLong(JSON_TIMESTAMP);
+		// Older history has no flag: a currency conversion is the only kind
+		// that ever had a timestamp worth showing.
+		mHasDynamicUnit = json.optBoolean(JSON_HAS_DYNAMIC_UNIT,
+				  mUnitTypeKey != null && mUnitTypeKey.toLowerCase(Locale.US).contains("currency"));
+		mTimestamp = mHasDynamicUnit ? json.getLong(JSON_TIMESTAMP) : 0;
 	}
 
 	public JSONObject toJSON() throws JSONException {
@@ -80,6 +86,7 @@ public class Result {
 		json.put(JSON_UNIT_TYPE_KEY, getUnitTypeKey());
 		json.put(JSON_CONTAINS_UNITS, containsUnits());
 		json.put(JSON_TIMESTAMP, mTimestamp);
+		json.put(JSON_HAS_DYNAMIC_UNIT, mHasDynamicUnit);
 
 		return json;
 	}
@@ -137,7 +144,7 @@ public class Result {
 
 		mAnswerUnitPosInUnitArray = answerUnitPos;
 		mAnswerUnitText = answerUnit.toString();
-		mAnswerUnitTextLong = answerUnit.getLowercaseLongName();
+		mAnswerUnitTextLong = answerUnit.getDisplayLongName();
 
 		mQueryUnitPosInUnitArray = queryUnitPos;
 		//if we're dealing with the same historical currency, then the
@@ -145,14 +152,15 @@ public class Result {
 		if (queryUnit == answerUnit && queryUnit.isHistorical()){
 			UnitHistCurrency uc = (UnitHistCurrency) queryUnit;
 			mQueryUnitText = uc.getPreviousShortName();
-			mQueryUnitTextLong = uc.getPreviousLowercaseLongName();
+			mQueryUnitTextLong = uc.getPreviousDisplayLongName();
 		} else {
 			mQueryUnitText = queryUnit.toString();
-			mQueryUnitTextLong = queryUnit.getLowercaseLongName();
+			mQueryUnitTextLong = queryUnit.getDisplayLongName();
 		}
 
 		mUnitTypeKey = unitTypeKey;
 		mContainsUnits = true;
+		mHasDynamicUnit = queryUnit.isDynamic() || answerUnit.isDynamic();
 		long rateTime = 0;
 		if (queryUnit.isDynamic())
 			rateTime = Math.max(rateTime, ((UnitCurrency) queryUnit).getTimeOfUpdate());
@@ -163,7 +171,7 @@ public class Result {
 
 	/** Use the most recent rate refresh time when the units have no date. */
 	public void setRateUpdateTime(long time) {
-		if (time > 0) mTimestamp = time;
+		if (mHasDynamicUnit && time > 0) mTimestamp = time;
 	}
 
 	public String getAnswerText() {
@@ -174,23 +182,7 @@ public class Result {
 		return mAnswerUnitText;
 	}
 
-	private String formatDate(Long ld) {
-		String dateText = "";
-		if (ld == 0) return dateText;
-		//format both today and date to format as 2014-330
-		String nowDay = new SimpleDateFormat("y-D", Locale.US).
-				  format(new Date());
-		String ldDay = new SimpleDateFormat("y-D", Locale.US).
-				  format(new Date(ld));
-		//if the exact year and day of year are not same, just display month day
-		if (nowDay.equals(ldDay))
-			dateText = DateFormat.getTimeInstance(DateFormat.SHORT).
-					  format(new Date(ld));
-		else
-			dateText = new SimpleDateFormat("MMM d", Locale.US).
-					  format(new Date(ld));
-		return dateText;
-	}
+
 
 	public String getUnitTypeKey() {
 		return mUnitTypeKey;
@@ -208,8 +200,9 @@ public class Result {
 		return mContainsUnits;
 	}
 
-	public String getTimestamp() {
-		return formatDate(mTimestamp);
+	/** Rate refresh time in millis, or 0 when there is nothing to show. */
+	public long getTimestampMillis() {
+		return mHasDynamicUnit ? mTimestamp : 0;
 	}
 
 	public String getTextQuery() {

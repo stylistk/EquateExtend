@@ -1,5 +1,8 @@
 package com.stylistk.equateextend.view;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -158,6 +161,29 @@ public class CalcActivity extends AppCompatActivity
 	private int mTouchSlop;
 	private int mRefreshThreshold;
 	private int mMaxPull;
+
+	// Portrait history sheet: drag the grip to hide the unit strip and keypad.
+	private static final String PREF_HISTORY_SHEET_COLLAPSED = "history_sheet_collapsed";
+	private ViewGroup mBottomSheet;
+	private ViewGroup mSheetContent;
+	private ViewGroup mUnitContainer;
+	private ViewGroup mMainTopGroup;
+	private SheetHandleView mSheetHandle;
+	private ValueAnimator mSheetAnimator;
+	private boolean mSheetCollapsed;
+	private boolean mSheetDragging;
+	private float mSheetDownY;
+	private float mSheetStartFraction;
+	private float mSheetFraction;
+	private int mSheetHandleBaseHeight;
+	private int mSheetHandleExtra;
+	private int mSheetExpandedHeight;
+	private int mSheetCollapsedHeight;
+	// Sizes of the two stacked parts, kept so hiding the unit strip can give
+	// its space back instead of leaving a gap under the keypad.
+	private int mSheetUnitHeight;
+	private int mSheetKeypadHeight;
+	private boolean mUnitViewHidden;
 
 	/**
 	 * Draw the home currency into the Currencies icon, so the sidebar shows
@@ -338,6 +364,10 @@ public class CalcActivity extends AppCompatActivity
 			public boolean onTouch(View v, MotionEvent event) {
 				switch (event.getActionMasked()) {
 					case MotionEvent.ACTION_DOWN:
+						// The drawer body is a ScrollView: without this it
+						// steals a vertical move as a scroll before the handle
+						// can drag a row.
+						v.getParent().requestDisallowInterceptTouchEvent(true);
 						dragIndex = mToolOrder.indexOf(key);
 						downY = event.getRawY();
 						captureBaseY();
@@ -351,6 +381,7 @@ public class CalcActivity extends AppCompatActivity
 						return true;
 					case MotionEvent.ACTION_UP:
 					case MotionEvent.ACTION_CANCEL:
+						v.getParent().requestDisallowInterceptTouchEvent(false);
 						row.setTranslationY(0);
 						row.setScaleX(1f);
 						row.setScaleY(1f);
@@ -465,11 +496,13 @@ public class CalcActivity extends AppCompatActivity
 		// The keypad column: pull-to-refresh only starts inside it.
 		View zeroButton = findViewById(R.id.zero_button);
 		mKeypad = zeroButton != null ? (View) zeroButton.getParent().getParent() : null;
+		setupHistorySheet();
 
 		this.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
 
 		mToolsList = (LinearLayout) findViewById(R.id.nav_tools_list);
 		buildToolRows();
+
 		applyDrawerChrome();
 
 		// Settings live in their own view pinned to the bottom of the drawer.
@@ -1109,13 +1142,21 @@ public class CalcActivity extends AppCompatActivity
 		final LinearLayout mUnitContain = (LinearLayout) findViewById(R.id.unit_container);
 
 		if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT){
-			if (uv == UnitVisibility.HIDDEN || mCalc.getUnitTypeSize() == 0 ||
-					  (uv == UnitVisibility.TOGGLE && mUnitContain.getVisibility() == LinearLayout.VISIBLE))
+			boolean hide = uv == UnitVisibility.HIDDEN || mCalc.getUnitTypeSize() == 0 ||
+					  (uv == UnitVisibility.TOGGLE && mUnitContain.getVisibility() == LinearLayout.VISIBLE);
+			if (hide)
 				mUnitContain.setVisibility(LinearLayout.GONE);
 			else {
 				mUnitContain.setVisibility(LinearLayout.VISIBLE);
 				//update the screen to move result list up
 				updateScreen(true, true);
+			}
+			// Keep the sheet sized to what is actually visible, so the keypad
+			// does not float above an empty strip.
+			mUnitViewHidden = hide;
+			if (mBottomSheet != null && mSheetExpandedHeight > 0) {
+				if (mSheetCollapsed) applyCollapsedSheet();
+				else setSheetFraction(mSheetFraction);
 			}
 		}
 	}
@@ -1711,9 +1752,168 @@ public class CalcActivity extends AppCompatActivity
 					mRefreshIcon.setAlpha(1f);
 				}).start();
 	}
+	// ------------------------------------------------------------------
+	// Portrait history sheet
+	// ------------------------------------------------------------------
+
+	private void setupHistorySheet() {
+		mBottomSheet = findViewById(R.id.bottom_sheet);
+		mSheetContent = findViewById(R.id.sheet_content);
+		mUnitContainer = findViewById(R.id.unit_container);
+		mMainTopGroup = findViewById(R.id.main_top_group);
+		mSheetHandle = (SheetHandleView) findViewById(R.id.sheet_handle);
+		// The landscape layout has no handle: the split screen already
+		// shows the history, so the sheet is a portrait-only affordance.
+		if (mBottomSheet == null || mSheetContent == null || mUnitContainer == null
+				  || mSheetHandle == null) return;
+		mSheetHandleBaseHeight = ViewUtils.dpToPx(this, 12);
+		// A taller touch area when closed keeps the upward drag clear of the
+		// system home gesture; the pill itself stays centred in it.
+		mSheetHandleExtra = ViewUtils.dpToPx(this, 36);
+		mSheetCollapsedHeight = mSheetHandleBaseHeight + mSheetHandleExtra;
+		mSheetHandle.setEdge(StyleHelper.isEdge(this));
+		mSheetHandle.setOnTouchListener(this::onSheetHandleTouch);
+		mSheetHandle.setOnClickListener(v -> toggleHistorySheet());
+		mSheetCollapsed = PreferenceManager.getDefaultSharedPreferences(this)
+				  .getBoolean(PREF_HISTORY_SHEET_COLLAPSED, false);
+		mBottomSheet.post(() -> {
+			int sheetHeight = mBottomSheet.getHeight();
+			if (sheetHeight <= 0) return;
+			View root = (View) mBottomSheet.getParent();
+			int available = root != null
+					  ? root.getHeight() - root.getPaddingTop() - root.getPaddingBottom()
+					  : sheetHeight;
+			// 12dp off the keypad is handed to the history.  The unit strip
+			// takes the remainder, so its row and keys keep their old scale.
+			int extra = ViewUtils.dpToPx(this, 12);
+			int keypadHeight = Math.max(0, available / 2 - extra);
+			mSheetExpandedHeight = sheetHeight - extra;
+			int unitHeight = Math.max(0,
+					  mSheetExpandedHeight - mSheetHandleBaseHeight - keypadHeight);
+			mSheetUnitHeight = unitHeight;
+			mSheetKeypadHeight = keypadHeight;
+			mSheetContent.getLayoutParams().height = mSheetExpandedHeight;
+			mSheetContent.requestLayout();
+			setSheetHeight(mUnitContainer, unitHeight);
+			setSheetHeight(mKeypad, keypadHeight);
+			LinearLayout.LayoutParams topLp =
+					  (LinearLayout.LayoutParams) mMainTopGroup.getLayoutParams();
+			topLp.height = 0;
+			topLp.weight = 1f;
+			mMainTopGroup.setLayoutParams(topLp);
+			mUnitViewHidden = mUnitContainer.getVisibility() != View.VISIBLE;
+			if (mSheetCollapsed) applyCollapsedSheet();
+			else {
+				mSheetFraction = 0f;
+				setSheetFraction(0f);
+			}
+		});
+	}
+
+	private void setSheetHeight(View v, int height) {
+		if (v == null) return;
+		ViewGroup.LayoutParams lp = v.getLayoutParams();
+		if (lp == null) return;
+		lp.height = Math.max(0, height);
+		if (lp instanceof LinearLayout.LayoutParams)
+			((LinearLayout.LayoutParams) lp).weight = 0;
+		v.setLayoutParams(lp);
+	}
+
+	/**
+	 * The sheet's fully open height.  When the unit strip is hidden its
+	 * height is handed back, so the keypad does not leave a gap below.
+	 */
+	private int effectiveExpandedHeight() {
+		return Math.max(0, mSheetExpandedHeight - (mUnitViewHidden ? mSheetUnitHeight : 0));
+	}
+
+	private void setSheetFraction(float fraction) {
+		if (mBottomSheet == null) return;
+		mSheetFraction = Math.max(0f, Math.min(1f, fraction));
+		int expanded = effectiveExpandedHeight();
+		int height = Math.round(expanded
+				  + (mSheetCollapsedHeight - expanded) * mSheetFraction);
+		setSheetHeight(mSheetContent, expanded);
+		setSheetHeight(mBottomSheet, height);
+		setSheetHeight(mSheetHandle, mSheetHandleBaseHeight
+				  + Math.round(mSheetHandleExtra * mSheetFraction));
+		updateSheetHandle();
+	}
+
+	private void updateSheetHandle() {
+		if (mSheetHandle == null) return;
+		boolean collapsed = mSheetFraction >= 0.5f;
+		mSheetHandle.setContentDescription(getString(collapsed
+				  ? R.string.history_handle_show_keypad
+				  : R.string.history_handle_hide_keypad));
+	}
+
+	private boolean onSheetHandleTouch(View v, MotionEvent event) {
+		switch (event.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN:
+				if (mSheetAnimator != null) mSheetAnimator.cancel();
+				mSheetHandle.setAmberHeld(true);
+				mSheetDownY = event.getRawY();
+				mSheetStartFraction = mSheetFraction;
+				mSheetDragging = false;
+				return true;
+			case MotionEvent.ACTION_MOVE:
+				float dy = event.getRawY() - mSheetDownY;
+				if (!mSheetDragging && Math.abs(dy) > mTouchSlop) mSheetDragging = true;
+				if (mSheetDragging) {
+					int total = mSheetExpandedHeight - mSheetCollapsedHeight;
+					if (total > 0) setSheetFraction(mSheetStartFraction + dy / total);
+				}
+				return true;
+			case MotionEvent.ACTION_UP:
+			case MotionEvent.ACTION_CANCEL:
+				mSheetHandle.setAmberHeld(false);
+				// A tap reopens a closed keypad, but it must not close an open
+				// one: closing needs an actual drag.
+				if (!mSheetDragging) {
+					if (mSheetFraction >= 0.5f) v.performClick();
+				} else {
+					animateSheet(mSheetFraction >= 0.5f);
+				}
+				return true;
+		}
+		return false;
+	}
+
+	private void toggleHistorySheet() {
+		animateSheet(!mSheetCollapsed);
+	}
+
+	private void animateSheet(final boolean collapse) {
+		if (mSheetAnimator != null) mSheetAnimator.cancel();
+		mSheetAnimator = ValueAnimator.ofFloat(mSheetFraction, collapse ? 1f : 0f);
+		mSheetAnimator.setDuration(220);
+		mSheetAnimator.addUpdateListener(
+				  a -> setSheetFraction((Float) a.getAnimatedValue()));
+		mSheetAnimator.addListener(new AnimatorListenerAdapter() {
+			@Override
+			public void onAnimationEnd(Animator animation) {
+				if (collapse) applyCollapsedSheet();
+				else expandSheet();
+				saveSheetState();
+			}
+		});
+		mSheetAnimator.start();
+	}
+
+	private void applyCollapsedSheet() {
+		mSheetCollapsed = true;
+		setSheetFraction(1f);
+	}
+
+	private void expandSheet() {
+		mSheetCollapsed = false;
+		setSheetFraction(0f);
+	}
+
+	private void saveSheetState() {
+		PreferenceManager.getDefaultSharedPreferences(this).edit()
+				  .putBoolean(PREF_HISTORY_SHEET_COLLAPSED, mSheetCollapsed).apply();
+	}
 }
-
-
-
-
-

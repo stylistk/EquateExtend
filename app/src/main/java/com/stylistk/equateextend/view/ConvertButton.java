@@ -227,19 +227,21 @@ public class ConvertButton extends SecondaryTextButton {
 		}
 		mDividedTextSize = textSize;
 
-		// When an arrow is shown the two halves share the arrow+widest-half
-		// composition, so both use maxWidth.  Without an arrow each half is
-		// centred on its own width.
-		float topCentre = arrowWidth > 0 ? maxWidth : topTextWidth;
-		float botCentre = arrowWidth > 0 ? maxWidth : botTextWidth;
-		mTopTextX = (getWidth() - topCentre + arrowWidth) / 2;
-		mBotTextX = (getWidth() - botCentre + arrowWidth) / 2;
+		// Centre the whole composition (arrow plus the widest half), then
+		// centre each half over itself inside that block.  Sharing one block
+		// left-aligned the narrower half, which showed as a fraction drifting
+		// left whenever the arrow was present.
+		float compositionWidth = arrowWidth + maxWidth;
+		float compositionStart = (getWidth() - compositionWidth) / 2;
+		float blockStart = compositionStart + arrowWidth;
+		mTopTextX = blockStart + (maxWidth - topTextWidth) / 2;
+		mBotTextX = blockStart + (maxWidth - botTextWidth) / 2;
 
 		mTopTextY = (getHeight()) / 2 - paint.descent();
 		mBotTextY = (getHeight()) / 2 - paint.ascent() * 4 / 5;
 
 		if (text.contains(mArrowText)){
-			mArrowTextX = (getWidth() - maxWidth - arrowWidth) / 2;
+			mArrowTextX = compositionStart;
 			mArrowTextY = (getHeight() - paint.ascent() - paint.descent()) / 2;
 		}
 

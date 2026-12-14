@@ -4,3 +4,4 @@
 - Added trigonometry functions
 - Added home currency setting
 - Added additional visual style
+- Added portrait mode history viewer

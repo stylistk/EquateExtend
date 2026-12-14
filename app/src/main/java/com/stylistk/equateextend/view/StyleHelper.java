@@ -179,10 +179,10 @@ public final class StyleHelper {
 			Drawable bg = v.getBackground();
 			Drawable edge = chamferize(v.getContext(), bg);
 			if (edge != null && edge != bg) {
-				// Unit keys sit 2dp inside their cell so the chamfered square
-				// keeps a little air around it, like the round key did.
+				// Unit keys keep a hair of space inside their cell so the
+				// chamfered square does not touch the neighbouring key.
 				if (v instanceof ConvertButton)
-					edge = new InsetDrawable(edge, dp(v.getContext(), 2));
+					edge = new InsetDrawable(edge, dp(v.getContext(), 1));
 				v.setBackground(edge);
 			}
 		}

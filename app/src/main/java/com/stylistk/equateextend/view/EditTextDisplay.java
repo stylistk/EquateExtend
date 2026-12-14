@@ -35,7 +35,7 @@ public class EditTextDisplay extends EditText {
 	private Calculator mCalc;
 	private Context mContext;
 
-	private float mTextSize = 0f;
+	private float mBaseTextSize = 0f;
 	private float mMinTextSize;
 
 	private int mSelStart = 0;
@@ -84,6 +84,7 @@ public class EditTextDisplay extends EditText {
 
 	private void setUpEditText(Context context, AttributeSet attrs) {
 		mContext = context;
+		mBaseTextSize = getTextSize();
 		mSepHandler = new ExpSeparatorHandler();
 
 		//grab custom resource variable
@@ -312,20 +313,21 @@ public class EditTextDisplay extends EditText {
 	 * Helper method to size text
 	 */
 	private void layoutText() {
-		Paint paint = getPaint();
-		if (mTextSize != 0f) paint.setTextSize(mTextSize);
-		//if min text size is the same as normal size, just leave
-		if (mMinTextSize == getTextSize()) return;
-		float textWidth = paint.measureText(getText().toString());
+		if (getWidth() <= 0 || getHeight() <= 0) return;
+		float base = mBaseTextSize > 0 ? mBaseTextSize : getTextSize();
+		if (mMinTextSize >= base) return;
 		float boxWidth = getWidth() - getPaddingLeft() - getPaddingRight();
-		float textSize = getTextSize();
-		if (textWidth > boxWidth){
-			float scaled = textSize * boxWidth / textWidth;
-			if (scaled < mMinTextSize)
-				scaled = mMinTextSize;
-			paint.setTextSize(scaled);
-			mTextSize = textSize;
-		}
+		if (boxWidth <= 0) return;
+		// Measure from the base size without touching the live paint, so the
+		// TextSize we apply matches the layout the TextView builds.
+		Paint measure = new Paint(getPaint());
+		measure.setTextSize(base);
+		float textWidth = measure.measureText(getText().toString());
+		float target = base;
+		if (textWidth > boxWidth)
+			target = Math.max(mMinTextSize, base * boxWidth / textWidth);
+		if (Math.abs(getTextSize() - target) > 0.5f)
+			setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, target);
 	}
 
 
