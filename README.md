@@ -21,29 +21,43 @@ This is a fork of [Equate](https://github.com/EvanRespaut/Equate) by Evan Respau
 - Over 130 units to convert between
 - Instant result preview
 - Customizable unit buttons
-- Semi-scientific calculator
+- Semi-scientific calculator with math and trigonometry functions
 - Order of operations
-- Operation history, with recall
+- Operation history, with recall, and a portrait history viewer
 - Smart parentheses
+- Bill splitting with proportional currency conversion
+- Multi-dimension price comparison
 - Live currency rates from several public providers
 - Choose which currency providers are used and in what order
-- Light, dark, and system-based theme options
+- Home currency setting for history timestamps and formatting
+- Light, dark, and system-based theme options, in Material and Edge visual styles
 
 ## Install
 
 Download the latest APK from the [Releases](https://github.com/stylistk/EquateExtend/releases) page and open it on your device. You may need to allow installation from your browser or file manager.
 
-F-Droid listing: coming soon.
+F-Droid listing: requested in [RFP #4977](https://gitlab.com/fdroid/rfp/-/work_items/4977).
 
 ## Build
 
-Requirements: JDK 17 and the Android SDK (compile SDK 34).
+Requirements:
+
+- JDK 17
+- Android SDK with platform 37 (`compileSdk`/`targetSdk` 37, `minSdk` 21)
+
+Gradle 9.6.0 and Android Gradle Plugin 9.5.3 are pinned in the repo (wrapper and `build.gradle`), so no separate Gradle install is needed.
 
 ```sh
-./gradlew assembleDebug
+./gradlew assembleDebug      # debug APK
+./gradlew assembleRelease    # release APK, signed if keystore.properties exists
+./gradlew testDebugUnitTest  # unit tests
 ```
 
-The APK is written to `app/build/outputs/apk/debug/`.
+APKs are written to `app/build/outputs/apk/` and named `equateextend-<versionCode>.apk`.
+
+Release signing is read from `keystore.properties` in the project root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without that file the release build is unsigned.
+
+The version lives in `version.properties` (`versionCode`, `versionName`), so local builds and F-Droid read the same values without running Gradle.
 
 ## Privacy
 

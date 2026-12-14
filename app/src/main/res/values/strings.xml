@@ -102,7 +102,7 @@
    <string name="unit_selector_select_all">Select all</string>
    <string name="find_unit_hint">Find unit:</string>
    <string name="whats_new">Equate Extend</string>
-   <string name="version_description">2.2.0\n• Added currency converting proportional bill splitting tool\n• Added multi-dimension price comparison tool\n• Added math functions\n• Added trigonometry functions\n• Added home currency setting\n• Added additional visual style\n• Added portrait mode history viewer\n\n2.1.0\n• Currency rate fetching fixed\n• Currency provider selection added\n• Merged unit search &amp; display dialog\n• Full aesthetic overhaul\n• Theme selection added</string>
+   <string name="version_description">2.2.0\n• Currency converting proportional bill splitting tool\n• Multi-dimension price comparison tool\n• Math functions\n• Trigonometry functions\n• Home currency setting\n• Additional visual style\n• Portrait mode history viewer\n\n2.1.0\n• Currency rate fetching fixed\n• Currency provider selection added\n• Merged unit search &amp; display dialog\n• Full aesthetic overhaul\n• Theme selection added</string>
    <string name="version_build"><b>%1$s</b> (build <b>%2$d</b>)</string>
 
 
