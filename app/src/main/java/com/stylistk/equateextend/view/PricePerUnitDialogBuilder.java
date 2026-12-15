@@ -32,6 +32,7 @@ import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
 
+import com.stylistk.equateextend.Calculator;
 import com.stylistk.equateextend.CurrencyHelper;
 import com.stylistk.equateextend.R;
 
@@ -78,11 +79,13 @@ public class PricePerUnitDialogBuilder {
 		final String price;
 		final String amount;
 		final int unitIndex;
+		final String currencyCode;
 
-		RowState(String price, String amount, int unitIndex) {
+		RowState(String price, String amount, int unitIndex, String currencyCode) {
 			this.price = price;
 			this.amount = amount;
 			this.unitIndex = unitIndex;
+			this.currencyCode = currencyCode;
 		}
 	}
 
@@ -102,16 +105,19 @@ public class PricePerUnitDialogBuilder {
 		final EditText price;
 		final EditText amount;
 		final TextView unitLabel;
+		final TextView currencyLabel;
+		String currencyCode;
 		int unitIndex;
 		boolean hadContent;
 
 		Row(LinearLayout view, TextView label, EditText price, EditText amount,
-			 TextView unitLabel) {
+			 TextView unitLabel, TextView currencyLabel) {
 			this.view = view;
 			this.label = label;
 			this.price = price;
 			this.amount = amount;
 			this.unitLabel = unitLabel;
+			this.currencyLabel = currencyLabel;
 		}
 	}
 
@@ -304,6 +310,7 @@ public class PricePerUnitDialogBuilder {
 			if (!text(row.price).isEmpty()) return true;
 			if (!text(row.amount).isEmpty()) return true;
 			if (row.unitIndex != 0) return true;
+			if (!row.currencyCode.equals(mCode)) return true;
 		}
 		return false;
 	}
@@ -317,7 +324,8 @@ public class PricePerUnitDialogBuilder {
 		mUndoDimension = mDimension;
 		mUndoRows = new ArrayList<>();
 		for (Row row : mRows)
-			mUndoRows.add(new RowState(text(row.price), text(row.amount), row.unitIndex));
+			mUndoRows.add(new RowState(text(row.price), text(row.amount), row.unitIndex,
+					row.currencyCode));
 	}
 
 	private void clearRows() {
@@ -337,6 +345,8 @@ public class PricePerUnitDialogBuilder {
 			Row row = mRows.get(mRows.size() - 1);
 			row.unitIndex = state.unitIndex;
 			row.unitLabel.setText(unitLabel(row));
+			row.currencyCode = state.currencyCode;
+			row.currencyLabel.setText(currencyLabel(row));
 			row.price.setText(state.price);
 			row.amount.setText(state.amount);
 		}
@@ -480,6 +490,45 @@ public class PricePerUnitDialogBuilder {
 		});
 	}
 
+	/** Currency shown on a row: its symbol (or code) plus a dropdown chevron. */
+	private String currencyLabel(Row row) {
+		return CurrencyHelper.symbolFor(row.currencyCode) + " \u25BE";
+	}
+
+	/**
+	 * Item A's currency is the currency of every result, following the same
+	 * rule as item A's unit.  Even an empty A keeps that role.
+	 */
+	private String primaryCurrency() {
+		if (mRows.isEmpty()) return mCode;
+		String code = mRows.get(0).currencyCode;
+		return code == null ? mCode : code;
+	}
+
+	private void showCurrencyPicker(Row row) {
+		final List<String> codes = CurrencyHelper.getCurrencyCodes(mContext);
+		if (codes.isEmpty()) return;
+		String[] items = new String[codes.size()];
+		int selected = 0;
+		for (int i = 0; i < codes.size(); i++) {
+			items[i] = CurrencyHelper.labelFor(codes.get(i));
+			if (codes.get(i).equals(row.currencyCode)) selected = i;
+		}
+		ViewUtils.showDropdown(row.currencyLabel, items, selected, index -> {
+			String code = codes.get(index);
+			boolean changed = !code.equals(row.currencyCode);
+			row.currencyCode = code;
+			row.currencyLabel.setText(currencyLabel(row));
+			if (changed && !code.equals(mCode)) {
+				// A rate for this currency may be missing or stale.  The
+				// updater reports its own success or "no internet" failure.
+				Calculator.getCalculator(mContext.getApplicationContext())
+						.refreshAllDynamicUnits(true);
+			}
+			recalc();
+		});
+	}
+
 	private void addRow() {
 		LinearLayout line = new LinearLayout(mContext);
 		line.setOrientation(LinearLayout.HORIZONTAL);
@@ -492,13 +541,14 @@ public class PricePerUnitDialogBuilder {
 		label.setTextSize(15);
 		line.addView(label);
 
-		// The prices are in the home currency; show its symbol, or its code
-		// when it has no glyph.
+		// Each item may be priced in its own currency; the results convert
+		// to item A's currency.  Show the symbol, or the code when it has no
+		// glyph, plus a chevron for the dropdown.
 		TextView currency = new TextView(mContext);
-		currency.setText(CurrencyHelper.symbolFor(mCode));
-		currency.setTextColor(0xFF444444);
 		currency.setTextSize(12);
-		currency.setPadding(dp(2), 0, dp(4), 0);
+		currency.setTextColor(0xFF444444);
+		currency.setPadding(dp(2), dp(4), dp(4), dp(4));
+		currency.setBackground(null);
 		line.addView(currency);
 
 		EditText price = searchField("Price");
@@ -534,7 +584,10 @@ public class PricePerUnitDialogBuilder {
 		line.addView(unit, new LinearLayout.LayoutParams(
 				dp(66), ViewGroup.LayoutParams.WRAP_CONTENT));
 
-		final Row row = new Row(line, label, price, amount, unit);
+		final Row row = new Row(line, label, price, amount, unit, currency);
+		row.currencyCode = mCode;
+		currency.setText(currencyLabel(row));
+		currency.setOnClickListener(v -> showCurrencyPicker(row));
 		unit.setText(unitLabel(row));
 		unit.setOnClickListener(v -> showUnitPicker(row));
 
@@ -588,6 +641,8 @@ public class PricePerUnitDialogBuilder {
 		List<Row> sourceRows = new ArrayList<>();
 		List<UnitDef> sourceUnits = new ArrayList<>();
 
+		String primary = primaryCurrency();
+		List<Row> unconvertible = new ArrayList<>();
 		for (int i = 0; i < mRows.size(); i++) {
 			Row row = mRows.get(i);
 			double price = num(row.price);
@@ -595,8 +650,20 @@ public class PricePerUnitDialogBuilder {
 			if (price <= 0 || amount <= 0) continue;
 			List<UnitDef> units = unitsFor(mDimension);
 			int index = Math.max(0, Math.min(row.unitIndex, units.size() - 1));
+			double perBase = price / (amount * units.get(index).toBase);
+			if (!row.currencyCode.equals(primary)) {
+				if (!CurrencyHelper.canConvert(mContext, row.currencyCode, primary)) {
+					// Never rank an unconverted amount as if it were 1:1.
+					unconvertible.add(row);
+					continue;
+				}
+				// Convert first, rank the converted value: rounding before
+				// this point could flip two close results.
+				perBase = CurrencyHelper.convert(mContext, perBase,
+						row.currencyCode, primary);
+			}
 			labels.add(String.valueOf((char) ('A' + i)));
-			values.add(price / (amount * units.get(index).toBase));
+			values.add(perBase);
 			sourceRows.add(row);
 			sourceUnits.add(units.get(index));
 		}
@@ -616,11 +683,28 @@ public class PricePerUnitDialogBuilder {
 				UnitDef unit = pendingUnits.get(index);
 				double price = num(row.price);
 				double amount = num(row.amount);
-				String value = price > 0 && amount > 0
-						? CurrencyHelper.formatPerUnit(mCode,
-								price / (amount * unit.toBase) * displayUnit.toBase)
-								+ " / " + displayUnit.name
-						: "~ / " + displayUnit.name;
+				String value;
+				if (price > 0 && amount > 0) {
+					double perBase = price / (amount * unit.toBase);
+					if (!row.currencyCode.equals(primary)) {
+						if (!CurrencyHelper.canConvert(mContext,
+								row.currencyCode, primary)) {
+							value = "no " + primary + " rate";
+						} else {
+							perBase = CurrencyHelper.convert(mContext, perBase,
+									row.currencyCode, primary);
+							value = CurrencyHelper.formatPerUnit(primary,
+									perBase * displayUnit.toBase)
+									+ " / " + displayUnit.name;
+						}
+					} else {
+						value = CurrencyHelper.formatPerUnit(primary,
+								perBase * displayUnit.toBase)
+								+ " / " + displayUnit.name;
+					}
+				} else {
+					value = "~ / " + displayUnit.name;
+				}
 
 				LinearLayout line = new LinearLayout(mContext);
 				line.setOrientation(LinearLayout.HORIZONTAL);
@@ -686,7 +770,7 @@ public class PricePerUnitDialogBuilder {
 			left.setTextColor(Color.BLACK);
 
 			TextView right = new TextView(mContext);
-			right.setText(CurrencyHelper.formatPerUnit(mCode,
+			right.setText(CurrencyHelper.formatPerUnit(primary,
 					values.get(index) * display.toBase) + " / " + display.name);
 			right.setTextSize(15);
 			right.setTextColor(Color.BLACK);
@@ -705,14 +789,26 @@ public class PricePerUnitDialogBuilder {
 			// B: $90.00 / 5oz = $0.635 / g (cheapest)
 			Row source = sourceRows.get(index);
 			mSummary.append(labels.get(index)).append(": ")
-					.append(CurrencyHelper.formatAmount(mCode, num(source.price)))
+					.append(CurrencyHelper.formatAmount(source.currencyCode,
+							num(source.price)))
 					.append(" / ").append(text(source.amount))
 					.append(sourceUnits.get(index).name)
 					.append(" = ")
-					.append(CurrencyHelper.formatPerUnit(mCode,
+					.append(CurrencyHelper.formatPerUnit(primary,
 							values.get(index) * display.toBase))
 					.append(" / ").append(display.name)
 					.append(' ').append(suffix).append('\n');
+		}
+		for (Row row : unconvertible) {
+			String warning = (char) ('A' + mRows.indexOf(row))
+					+ ".  no " + primary + " rate";
+			TextView warn = new TextView(mContext);
+			warn.setText(warning);
+			warn.setTextColor(0xFFB26A00);
+			warn.setTextSize(15);
+			warn.setPadding(0, dp(3), 0, dp(3));
+			mResultLines.addView(warn);
+			mSummary.append(warning).append('\n');
 		}
 		if (mScroll != null && !mBatching) ViewUtils.refitScrollContent(mScroll, 0.8f);
 	}

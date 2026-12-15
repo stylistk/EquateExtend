@@ -45,7 +45,8 @@ public final class StyleHelper {
 	/** Marker for views whose background was already styled on purpose. */
 	private static final Object TAG_KEEP = new Object();
 
-	private static final int AMBER = 0xFFFFBB00;
+	/** The one brand amber, shared by every Java-drawn surface. */
+	public static final int AMBER = 0xFFFFBB00;
 	private static final int PRESS_RED = 0xFFFF6666;
 
 	private StyleHelper() {

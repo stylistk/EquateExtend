@@ -167,10 +167,13 @@ public class RateSourceDialogBuilder {
         container.addView(mCryptoSection);
 
         builder.setView(container);
+        final boolean[] refreshAfterDismiss = {false};
         builder.setPositiveButton(android.R.string.ok, (dialog, which) -> {
             savePriority(prefs, PrefKeys.RATE_SOURCE_FIAT_PRIORITY_KEY, mFiatWorking);
             savePriority(prefs, PrefKeys.RATE_SOURCE_CRYPTO_PRIORITY_KEY, mCryptoWorking);
-            forceRefreshRates();
+            // Refresh after this dialog is gone: its toasts must not be added
+            // to a window that is being dismissed in the same click.
+            refreshAfterDismiss[0] = true;
         });
         builder.setNegativeButton(android.R.string.cancel, null);
         AlertDialog alertDialog = builder.show();
@@ -185,8 +188,11 @@ public class RateSourceDialogBuilder {
         // own window until it is dismissed.
         if (alertDialog.getWindow() != null) {
             ViewUtils.pushOverlayRoot((ViewGroup) alertDialog.getWindow().getDecorView());
-            alertDialog.setOnDismissListener(d -> ViewUtils.popOverlayRoot());
         }
+        alertDialog.setOnDismissListener(d -> {
+            ViewUtils.popOverlayRoot();
+            if (refreshAfterDismiss[0]) forceRefreshRates();
+        });
     }
 
     /**
@@ -463,8 +469,9 @@ public class RateSourceDialogBuilder {
 
     /** Force an immediate currency rate refresh (user toggled/reordered sources). */
     private void forceRefreshRates() {
+        // The updater reports the real outcome ("updated" or "no internet");
+        // claiming success here would be wrong when offline or no source is on.
         Calculator.getCalculator(mContext.getApplicationContext()).refreshAllDynamicUnits(true);
-        ViewUtils.toastLong(R.string.rate_source_auto_updated, mContext);
     }
 
     /** Rebuild both sections so health icons reflect the latest state. */

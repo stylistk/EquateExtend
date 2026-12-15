@@ -224,4 +224,19 @@ public final class CurrencyHelper {
 		if (from == null || to == null || from.getValue() == 0) return amount;
 		return amount * to.getValue() / from.getValue();
 	}
+
+	/**
+	 * Whether {@link #convert} would really convert between these codes.
+	 * It silently returns the amount unchanged when a rate is missing, so
+	 * callers that must not treat a missing rate as 1:1 check this first.
+	 */
+	public static boolean canConvert(Context context, String fromCode, String toCode) {
+		if (fromCode == null || toCode == null) return false;
+		if (fromCode.equals(toCode)) return true;
+		UnitType type = currencyType(context);
+		if (type == null) return false;
+		Unit from = type.getUnit(fromCode);
+		Unit to = type.getUnit(toCode);
+		return from != null && to != null && from.getValue() != 0 && to.getValue() != 0;
+	}
 }

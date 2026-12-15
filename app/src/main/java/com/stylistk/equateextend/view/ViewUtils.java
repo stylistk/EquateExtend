@@ -897,12 +897,12 @@ public class ViewUtils {
 		tv.setTextSize(14);
 		if (StyleHelper.isEdge(activity)) {
 			// Edge style: same chamfered rectangle as the rest of the UI.
-			tv.setBackground(StyleHelper.chamfer(activity, Color.parseColor("#FFBB00")));
+			tv.setBackground(StyleHelper.chamfer(activity, StyleHelper.AMBER));
 		} else {
 			android.graphics.drawable.GradientDrawable toastBg =
 					new android.graphics.drawable.GradientDrawable();
 			toastBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-			toastBg.setColor(Color.parseColor("#FFBB00"));
+			toastBg.setColor(StyleHelper.AMBER);
 			toastBg.setCornerRadius(dpToPx(activity, 100));
 			tv.setBackground(toastBg);
 		}
@@ -936,9 +936,19 @@ public class ViewUtils {
 
 		final ViewGroup toastParent = root;
 		toastParent.postDelayed(() -> {
+			// The dialog that owned this root can be dismissed between the
+			// call and this runnable (for example the OK click that started
+			// a rate update).  A toast added to a detached window would never
+			// be seen, so fall back to the activity's content view.
+			ViewGroup parent = toastParent;
+			if (!parent.isAttachedToWindow()) {
+				View content = activity.findViewById(android.R.id.content);
+				if (!(content instanceof ViewGroup)) return;
+				parent = (ViewGroup) content;
+			}
 			int stackOffset = 0;
 			for (View shown : sActiveToasts) {
-				if (shown.getParent() != toastParent) continue;
+				if (shown.getParent() != parent) continue;
 				int h = shown.getHeight() > 0 ? shown.getHeight() : shown.getMeasuredHeight();
 				stackOffset += h + dpToPx(activity, TOAST_GAP_DP);
 			}
@@ -946,18 +956,19 @@ public class ViewUtils {
 					ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 			lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
 			lp.bottomMargin = dpToPx(activity, 96) + stackOffset;
-			toastParent.addView(tv, lp);
+			parent.addView(tv, lp);
 			// Keep the toast above the dialog's own children even if one of
 			// them has a higher elevation.
 			tv.bringToFront();
 			tv.setTag(toastHeight);
 			sActiveToasts.add(tv);
 			// Fade in, stay twice as long, then fade out twice as slowly.
+			final ViewGroup removeFrom = parent;
 			tv.setAlpha(0f);
 			tv.animate().alpha(1f).setDuration(TOAST_FADE_MS).withEndAction(() ->
 					tv.animate().alpha(0f).setStartDelay(durationMs * 2L)
 							.setDuration(TOAST_FADE_MS).withEndAction(() -> {
-								toastParent.removeView(tv);
+								removeFrom.removeView(tv);
 								sActiveToasts.remove(tv);
 							}).start()).start();
 		}, staggerDelay);
