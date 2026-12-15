@@ -81,8 +81,12 @@ public class TrigKeysFragment extends Fragment {
 	}
 
 	private void toggleAngleMode() {
-		mPrefs.edit().putBoolean(TrigFunctions.PREF_ANGLE_DEGREES, !isDegrees()).apply();
+		boolean degrees = !isDegrees();
+		mPrefs.edit().putBoolean(TrigFunctions.PREF_ANGLE_DEGREES, degrees).apply();
+		mCalc.setAngleDegrees(degrees);
 		updateModeLabel();
+		if (getActivity() instanceof CalcActivity)
+			((CalcActivity) getActivity()).updateScreen(false);
 	}
 
 	private void updateModeLabel() {

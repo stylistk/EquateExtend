@@ -50,17 +50,13 @@ public class UnitScalar extends Unit {
 	 * to mph would be 1/33*...
 	 */
 	public String convertTo(Unit toUnit, String expressionToConvert) {
-		String invertFrom = "";
-		String invertTo = "";
-
-		if (isInverted())
-			invertFrom = "1/";
-		if (((UnitScalar) toUnit).isInverted()){
-			invertFrom = "1/";
-			invertTo = "1/";
-		}
-		return invertFrom + expressionToConvert + "*" + invertTo + "("
-				  + toUnit.getValue() + "/" + getValue() + ")";
+		boolean invertTo = ((UnitScalar) toUnit).isInverted();
+		// Two pace units share the reciprocal dimension, so only the ratio
+		// is reversed. Invert the input only when crossing dimensions.
+		String input = isInverted() == invertTo ? expressionToConvert : "1/" + expressionToConvert;
+		double numerator = invertTo ? getValue() : toUnit.getValue();
+		double denominator = invertTo ? toUnit.getValue() : getValue();
+		return input + "*(" + numerator + "/" + denominator + ")";
 	}
 }
 

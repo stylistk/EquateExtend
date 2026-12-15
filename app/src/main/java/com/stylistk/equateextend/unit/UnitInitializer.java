@@ -228,7 +228,7 @@ class UnitInitializer {
 		unitsOfEnergy.addUnit(new UnitScalar("kCal", "Kilocalories", 0.239005736 / 1E3)); //approx, but exact comp to cal
 		unitsOfEnergy.addUnit(new UnitScalar("BTU", "British thermal units", 0.00094781712)); //approx
 		unitsOfEnergy.addUnit(new UnitScalar("ft-lb", "Foot-pounds", 0.737562149277265)); //exact - assumes g=9.80665m^2/s
-		unitsOfEnergy.addUnit(new UnitScalar("in-lb", "Inch-pounds", 12 / 0.737562149277265)); //exact from ft-lb
+		unitsOfEnergy.addUnit(new UnitScalar("in-lb", "Inch-pounds", 12 * 0.737562149277265)); //exact from ft-lb
 
 		unitsOfEnergy.addUnit(new UnitScalar("kJ", "Kilojoules", 0.001));
 		unitsOfEnergy.addUnit(new UnitScalar("J", "Joules", 1));
@@ -267,7 +267,7 @@ class UnitInitializer {
 		unitsOfTorque.addUnit(new UnitScalar("lbf ft", "Pound-Force Feet", 1 / 1.3558179483314004));  //exact
 		unitsOfTorque.addUnit(new UnitScalar("ozf in", "Ounce-Force Inches", 192 / 1.3558179483314004));  //exact
 		unitsOfTorque.addUnit(new UnitScalar("ozf ft", "Ounce-Force Feet", 16 / 1.3558179483314004));  //exact
-		unitsOfTorque.addUnit(new UnitScalar("dyn cm", "Dyne centimeters", 1));
+		unitsOfTorque.addUnit(new UnitScalar("dyn cm", "Dyne centimeters", 1E7));
 		unitTypeArray.add(unitsOfTorque);
 
 		UnitType unitsOfPressure = new UnitType(tabNames.get(nameInd++));
@@ -588,10 +588,11 @@ class UnitInitializer {
 //		uc.addUnit(new UnitCurrency("LKK", "Lykke", 1 / 0.359779, cryTime));
 //		uc.addUnit(new UnitCurrency("ARK", "Ark", 1 / 0.945247, cryTime));
 
-		uc.addUnit(new UnitCurrency("SAT", "Satoshi", 1E8 / 105000, cryTime, "BTC", 1E8));
-		uc.addUnit(new UnitCurrency("mBTC", "Millibitcoin", 1E3 / 105000, cryTime, "BTC", 1E3));
+		uc.addUnit(new UnitCurrency("SAT", "Satoshi", 0, cryTime, "BTC", 1E8));
+		uc.addUnit(new UnitCurrency("mBTC", "Millibitcoin", 0, cryTime, "BTC", 1E3));
 
-		uc.addUnit(new UnitCurrency("GWEI", "Gwei (Ethereum)", 1E9 / 259.493, cryTime, "ETH", 1E9));
+		uc.addUnit(new UnitCurrency("GWEI", "Gwei (Ethereum)", 0, cryTime, "ETH", 1E9));
+		uc.syncFractionalCurrencies();
 		return uc;
 	}
 }

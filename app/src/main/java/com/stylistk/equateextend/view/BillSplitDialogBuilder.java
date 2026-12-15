@@ -34,6 +34,7 @@ import com.stylistk.equateextend.CurrencyHelper;
 import com.stylistk.equateextend.R;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -65,14 +66,12 @@ public class BillSplitDialogBuilder {
 	// CLEAR turns into UNDO until the next edit.
 	private Button mActionButton;
 	private boolean mCanUndo;
-	private boolean mSuppressUndoReset;
-	// Suppresses the content-driven refit while CLEAR/UNDO rebuilds rows, so
-	// the dialog does not resize between the intermediate states.
+	// Rebuild the receipt once after CLEAR/UNDO restores all fields.
 	private boolean mBatching;
 	private String mUndoSubtotal;
 	private String mUndoTax;
 	private String mUndoTip;
-	private int mUndoPeople;
+	private String mUndoPeople;
 	private String mUndoCode;
 	private String mUndoConvertCode;
 	private List<String[]> mUndoItems;
@@ -82,7 +81,7 @@ public class BillSplitDialogBuilder {
 	private String mInitialConvertCode;
 
 	private boolean mProportional;
-	private int mPeople = 2;
+	private Button mShareButton;
 
 	// Shared controls.
 	private TextView mTaxLabel;
@@ -107,7 +106,6 @@ public class BillSplitDialogBuilder {
 	// Even page.
 	private EditText mSubtotal;
 	private EditText mPeopleField;
-	private boolean mUpdatingPeople;
 
 	// Money is entered to the cent, never a thousandth.
 	private final InputFilter mTwoDecimals = (source, start, end, dest, dstart, dend) -> {
@@ -205,19 +203,18 @@ public class BillSplitDialogBuilder {
 			mActionButton.setTextColor(Color.BLACK);
 			mActionButton.setOnClickListener(v -> onClearOrUndo());
 		}
-		Button share = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
-		if (share != null) {
-			share.setTextColor(Color.BLACK);
-			share.setText("");
-			share.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_share, 0, 0, 0);
-			share.setContentDescription("Share");
-			share.setOnClickListener(v -> shareSummary());
+		mShareButton = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+		if (mShareButton != null) {
+			mShareButton.setTextColor(Color.BLACK);
+			mShareButton.setText("");
+			mShareButton.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_share, 0, 0, 0);
+			mShareButton.setContentDescription("Share");
+			mShareButton.setOnClickListener(v -> shareSummary());
 		}
 		ViewUtils.putNeutralButtonAtLeft(dialog);
 
 		// Choose the page before measuring, so the dialog starts at the
 		// height the visible page actually needs.
-		updatePeople();
 		applyMode();
 		recalc();
 		sizeDialog(dialog, scroll);
@@ -237,27 +234,18 @@ public class BillSplitDialogBuilder {
 	// ------------------------------------------------------------- clear/undo
 
 	private void onClearOrUndo() {
+		boolean undo = mCanUndo;
+		if (!undo && !hasChangesToClear()) return;
 		mBatching = true;
-		if (mCanUndo) {
-			mSuppressUndoReset = true;
+		if (undo) {
 			restoreEntries();
-			mSuppressUndoReset = false;
-			setCanUndo(false);
 		} else {
-			// Nothing entered and nothing changed: CLEAR stays inert instead
-			// of flipping to UNDO and resizing the dialog.
-			if (!hasChangesToClear()) {
-				mBatching = false;
-				return;
-			}
 			snapshotEntries();
-			mSuppressUndoReset = true;
 			clearEntries();
-			mSuppressUndoReset = false;
-			setCanUndo(true);
 		}
 		mBatching = false;
 		recalc();
+		setCanUndo(!undo);
 	}
 
 	/** Whether CLEAR would actually change anything. */
@@ -265,7 +253,7 @@ public class BillSplitDialogBuilder {
 		if (!text(mSubtotal).trim().isEmpty()) return true;
 		if (!text(mTax).trim().isEmpty()) return true;
 		if (!text(mTip).trim().isEmpty()) return true;
-		if (mPeople != 2) return true;
+		if (parsePeople(text(mPeopleField)) != 2) return true;
 		if (mCode != null && !mCode.equals(mInitialCode)) return true;
 		if (mConvertCode != null && !mConvertCode.equals(mInitialConvertCode)) return true;
 		if (mItems.size() != 2) return true;
@@ -285,7 +273,7 @@ public class BillSplitDialogBuilder {
 		mUndoSubtotal = text(mSubtotal);
 		mUndoTax = text(mTax);
 		mUndoTip = text(mTip);
-		mUndoPeople = mPeople;
+		mUndoPeople = text(mPeopleField);
 		mUndoCode = mCode;
 		mUndoConvertCode = mConvertCode;
 		mUndoItems = new ArrayList<>();
@@ -297,8 +285,7 @@ public class BillSplitDialogBuilder {
 		if (mSubtotal != null) mSubtotal.setText("");
 		if (mTax != null) mTax.setText("");
 		if (mTip != null) mTip.setText("");
-		mPeople = 2;
-		updatePeople();
+		updatePeople("2");
 		applyCurrency(mInitialCode);
 		applyConvertCurrency(mInitialConvertCode);
 		clearItemRows();
@@ -311,8 +298,7 @@ public class BillSplitDialogBuilder {
 		if (mSubtotal != null) mSubtotal.setText(mUndoSubtotal);
 		if (mTax != null) mTax.setText(mUndoTax);
 		if (mTip != null) mTip.setText(mUndoTip);
-		mPeople = mUndoPeople;
-		updatePeople();
+		updatePeople(mUndoPeople);
 		applyCurrency(mUndoCode);
 		applyConvertCurrency(mUndoConvertCode);
 		clearItemRows();
@@ -554,14 +540,14 @@ public class BillSplitDialogBuilder {
 		// the people controls sit in the same right-hand column.
 		TextView minus = compactButton("\u2212");
 		minus.setOnClickListener(v -> {
-			if (mPeople > 1) mPeople--;
-			updatePeople();
+			int people = parsePeople(text(mPeopleField));
+			updatePeople(String.valueOf(Math.max(1, people - 1)));
 		});
 		peopleRow.addView(minus);
 
 		mPeopleField = new EditText(mContext);
 		mPeopleField.setInputType(InputType.TYPE_CLASS_NUMBER);
-		mPeopleField.setText(String.valueOf(mPeople));
+		mPeopleField.setText("2");
 		mPeopleField.setTextSize(18);
 		mPeopleField.setTextColor(Color.BLACK);
 		mPeopleField.setGravity(Gravity.CENTER);
@@ -578,15 +564,7 @@ public class BillSplitDialogBuilder {
 
 			@Override
 			public void afterTextChanged(Editable s) {
-				if (mUpdatingPeople) return;
-				try {
-					int value = Integer.parseInt(s.toString().trim());
-					if (value >= 1) {
-						mPeople = value;
-						recalc();
-					}
-				} catch (NumberFormatException ignored) {
-				}
+				recalc();
 			}
 		});
 		// Same width as the tax field underline below.
@@ -595,8 +573,8 @@ public class BillSplitDialogBuilder {
 
 		TextView plus = compactButton("+");
 		plus.setOnClickListener(v -> {
-			mPeople++;
-			updatePeople();
+			int people = parsePeople(text(mPeopleField));
+			if (people < Integer.MAX_VALUE) updatePeople(String.valueOf(people + 1));
 		});
 		peopleRow.addView(plus);
 
@@ -620,14 +598,18 @@ public class BillSplitDialogBuilder {
 		return button;
 	}
 
-	private void updatePeople() {
-		if (mPeopleField != null) {
-			mUpdatingPeople = true;
-			mPeopleField.setText(String.valueOf(mPeople));
-			mPeopleField.setSelection(mPeopleField.getText().length());
-			mUpdatingPeople = false;
+	/** Zero marks an incomplete or invalid entry and must never be used as a divisor. */
+	static int parsePeople(String text) {
+		try {
+			return Math.max(0, Integer.parseInt(text.trim()));
+		} catch (NumberFormatException ignored) {
+			return 0;
 		}
-		recalc();
+	}
+
+	private void updatePeople(String text) {
+		mPeopleField.setText(text);
+		mPeopleField.setSelection(mPeopleField.getText().length());
 	}
 
 	private View buildPropPage() {
@@ -780,21 +762,6 @@ public class BillSplitDialogBuilder {
 			renumberItems();
 			recalc();
 		});
-		TextWatcher watcher = new TextWatcher() {
-			@Override
-			public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-
-			@Override
-			public void onTextChanged(CharSequence s, int start, int before, int count) {}
-
-			@Override
-			public void afterTextChanged(Editable s) {
-				recalc();
-			}
-		};
-		name.addTextChangedListener(watcher);
-		amount.addTextChangedListener(watcher);
-
 		mItems.add(row);
 		mItemsList.addView(line);
 		renumberItems();
@@ -916,9 +883,9 @@ public class BillSplitDialogBuilder {
 
 	/** Recompute the receipt from the current fields. */
 	private void recalc() {
-		if (mReceipt == null) return;
+		if (mReceipt == null || mBatching) return;
 		// Any edit after a clear retires the undo offer.
-		if (!mSuppressUndoReset && mCanUndo) setCanUndo(false);
+		if (mCanUndo) setCanUndo(false);
 		mReceipt.removeAllViews();
 		mSummary.setLength(0);
 		styleTipChips();
@@ -926,22 +893,26 @@ public class BillSplitDialogBuilder {
 		double taxAmount = num(mTax);
 		double tipPct = pct(mTip);
 
+		int people = parsePeople(text(mPeopleField));
+		if (mShareButton != null) {
+			boolean canShare = mProportional || people > 0;
+			mShareButton.setEnabled(canShare);
+			mShareButton.setAlpha(canShare ? 1f : 0.4f);
+		}
 		if (!mProportional) {
-			recalcEven(taxAmount, tipPct);
+			recalcEven(taxAmount, tipPct, people);
 		} else {
 			recalcProportional(taxAmount, tipPct);
 		}
 		// Switching pages can leave the dialog taller than needed; settle it
 		// to the new content on the next layout.
-		if (mScroll != null && !mBatching) ViewUtils.refitScrollContent(mScroll, 0.8f);
+		if (mScroll != null) ViewUtils.refitScrollContent(mScroll, 0.8f);
 	}
 
-	private void recalcEven(double tax, double tipPct) {
+	private void recalcEven(double tax, double tipPct, int people) {
 		double subtotal = num(mSubtotal);
-		int people = Math.max(1, mPeople);
 		double tip = subtotal * tipPct;
 		double total = subtotal + tax + tip;
-		double each = total / people;
 
 		updateTaxLabel(subtotal);
 
@@ -949,14 +920,19 @@ public class BillSplitDialogBuilder {
 		receiptRow("Total", money(total), STYLE_BOLD);
 		receiptDivider();
 		convertRow();
-		receiptRow("Per Person (" + people + ")", tallyMoney(each), STYLE_BOLD);
+		if (people == 0) {
+			receiptRow(mContext.getString(R.string.bill_invalid_people), "", STYLE_ITALIC);
+			return;
+		}
+		String each = tallyMoney(total / people);
+		receiptRow("Per Person (" + people + ")", each, STYLE_BOLD);
 
 		if (tip > 0) mSummary.append("Tip: ").append(money(tip)).append('\n');
 		mSummary.append("Total: ").append(money(total)).append('\n');
 		appendConversion(total);
 		mSummary.append('\n');
 		mSummary.append("\u2022 Per Person (").append(people).append("): ")
-				.append(tallyMoney(each)).append('\n');
+				.append(each).append('\n');
 	}
 
 	/** A converted grand total below the local one, when the tally currency differs. */
@@ -986,14 +962,8 @@ public class BillSplitDialogBuilder {
 			itemsTotal += amount;
 		}
 
-		// Shared items are split evenly between the named people.
-		List<String> names = new ArrayList<>(byName.keySet());
-		int people = names.size();
-		double sharedEach = people > 0 ? shared / people : 0;
-
 		double tip = itemsTotal * tipPct;
-		double extras = tax + tip;
-		double total = itemsTotal + extras;
+		double total = itemsTotal + tax + tip;
 		updateTaxLabel(itemsTotal);
 		mLastPropTotal = itemsTotal;
 		if (mPropSubtotal != null) {
@@ -1020,23 +990,28 @@ public class BillSplitDialogBuilder {
 		appendConversion(total);
 		mSummary.append('\n');
 
-		if (people == 0) {
-			String tally = tallyMoney(shared);
-			receiptRow("(Shared)", tally, STYLE_BOLD);
-			mSummary.append("\u2022 (Shared): ").append(tally).append('\n');
-			return;
+		Map<String, Double> shares = proportionalShares(byName, shared, itemsTotal, total);
+		for (Map.Entry<String, Double> entry : shares.entrySet()) {
+			String tally = tallyMoney(entry.getValue());
+			receiptRow(entry.getKey(), tally, STYLE_BOLD);
+			mSummary.append("\u2022 ").append(entry.getKey()).append(": ").append(tally).append('\n');
 		}
+	}
 
-		// Each person's share of the extras is proportional to their items.
-		for (String name : names) {
-			double own = byName.get(name);
-			double share = own + sharedEach;
-			double extraShare = itemsTotal > 0 ? extras * share / itemsTotal : 0;
-			double value = share + extraShare;
-			String tally = tallyMoney(value);
-			receiptRow(name, tally, STYLE_BOLD);
-			mSummary.append("\u2022 ").append(name).append(": ").append(tally).append('\n');
+	/** Split shared items evenly, then allocate the total including tax and tip. */
+	static Map<String, Double> proportionalShares(Map<String, Double> byName, double shared,
+												 double subtotal, double total) {
+		if (byName.isEmpty()) return Collections.singletonMap("(Shared)", total);
+		double sharedEach = shared / byName.size();
+		Map<String, Double> shares = new LinkedHashMap<>();
+		for (Map.Entry<String, Double> item : byName.entrySet()) {
+			double portion = item.getValue() + sharedEach;
+			// A zero subtotal (every named item at 0) has no proportions to
+			// follow; split evenly so the rows stay usable instead of NaN.
+			double fraction = subtotal > 0 ? portion / subtotal : 1.0 / byName.size();
+			shares.put(item.getKey(), total * fraction);
 		}
+		return shares;
 	}
 
 	/** The tally's currency, with a dropdown right above the per-person rows. */

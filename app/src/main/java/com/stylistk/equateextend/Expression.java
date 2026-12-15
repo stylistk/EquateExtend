@@ -134,6 +134,15 @@ public class Expression {
 			return false;
 		}
 
+		// The square key sends a two-character operator, not a recalled result.
+		if (sKey.equals("^2") && isSolved()) {
+			String base = getExpression();
+			if (base.startsWith("-")) base = "(" + base + ")";
+			replaceExpression(base + "^2");
+			setSolved(false);
+			return false;
+		}
+
 		//for now, if we're adding a previous result, just add it without error checking
 		if (sKey.length() > 1){
 			//don't load in errors
@@ -384,20 +393,16 @@ public class Expression {
 	 * Adds parenthesis around power operations
 	 */
 	public static String groupPowerOperands(String str) {
-		//search to find "^" (start at 1 so no NPE later; "^3" invalid anyway)
-		for (int i = 1; i < str.length(); i++) {
+		for (int i = 1; i + 1 < str.length(); i++) {
 			if (str.charAt(i) == '^'){
-				int openPareIndex = 0;
-				int closePareIndex = 0;
-				//first find where to add (
-				//first case is (###)^
+				int openPareIndex;
+				int closePareIndex;
 				if (str.charAt(i - 1) == ')'){
-					for (int k = i - 2; k > 0; k--) {
-						if (numOpenPara(str.substring(k, i)) == 0){
-							openPareIndex = k;
-							break;
-						}
-					}
+					openPareIndex = findMatchingOpenPara(str, i - 1);
+					if (openPareIndex < 0) return str;
+					// Include the function name: sin(30)^2 squares the result, not 30.
+					while (openPareIndex > 0 && Character.isLowerCase(str.charAt(openPareIndex - 1)))
+						openPareIndex--;
 				}
 				//second case is just #^
 				else {
@@ -410,12 +415,9 @@ public class Expression {
 				//next find where to add )
 				//first case is ^(###)
 				if (str.charAt(i + 1) == '('){
-					for (int k = i + 2; k <= str.length(); k++) {
-						if (numOpenPara(str.substring(i, k)) == 0){
-							closePareIndex = k;
-							break;
-						}
-					}
+					int end = findMatchingClosePara(str, i + 1);
+					if (end < 0) return str;
+					closePareIndex = end + 1;
 				}
 				//second case is just #^
 				else {

@@ -640,15 +640,15 @@ public class PricePerUnitDialogBuilder {
 		List<Double> values = new ArrayList<>();
 		List<Row> sourceRows = new ArrayList<>();
 		List<UnitDef> sourceUnits = new ArrayList<>();
+		List<UnitDef> units = unitsFor(mDimension);
 
 		String primary = primaryCurrency();
 		List<Row> unconvertible = new ArrayList<>();
 		for (int i = 0; i < mRows.size(); i++) {
 			Row row = mRows.get(i);
-			double price = num(row.price);
-			double amount = num(row.amount);
+			double price = priceOf(row.price);
+			double amount = CurrencyHelper.parseQuantity(text(row.amount));
 			if (price <= 0 || amount <= 0) continue;
-			List<UnitDef> units = unitsFor(mDimension);
 			int index = Math.max(0, Math.min(row.unitIndex, units.size() - 1));
 			double perBase = price / (amount * units.get(index).toBase);
 			if (!row.currencyCode.equals(primary)) {
@@ -671,18 +671,17 @@ public class PricePerUnitDialogBuilder {
 		if (values.size() < 2) {
 			// Nothing to rank yet: one quiet line per product, showing its
 			// unit, or its price per unit once both fields are filled.
-			List<UnitDef> pendingUnits = unitsFor(mDimension);
 			// Always read in item A's unit, even while only its own unit
 			// button is being changed.
 			int aIndex = mRows.isEmpty() ? 0
-					: Math.max(0, Math.min(mRows.get(0).unitIndex, pendingUnits.size() - 1));
-			UnitDef displayUnit = pendingUnits.get(aIndex);
+					: Math.max(0, Math.min(mRows.get(0).unitIndex, units.size() - 1));
+			UnitDef displayUnit = units.get(aIndex);
 			for (int i = 0; i < mRows.size(); i++) {
 				Row row = mRows.get(i);
-				int index = Math.max(0, Math.min(row.unitIndex, pendingUnits.size() - 1));
-				UnitDef unit = pendingUnits.get(index);
-				double price = num(row.price);
-				double amount = num(row.amount);
+				int index = Math.max(0, Math.min(row.unitIndex, units.size() - 1));
+				UnitDef unit = units.get(index);
+				double price = priceOf(row.price);
+				double amount = CurrencyHelper.parseQuantity(text(row.amount));
 				String value;
 				if (price > 0 && amount > 0) {
 					double perBase = price / (amount * unit.toBase);
@@ -743,12 +742,11 @@ public class PricePerUnitDialogBuilder {
 			hasTie = (values.get(ranked.get(1)) - best) / best * 100 < 0.5;
 		}
 		// Show every result in item A's unit, so the list reads consistently.
-		List<UnitDef> displayUnits = unitsFor(mDimension);
 		int displayIndex = 0;
 		if (!mRows.isEmpty()) {
-			displayIndex = Math.max(0, Math.min(mRows.get(0).unitIndex, displayUnits.size() - 1));
+			displayIndex = Math.max(0, Math.min(mRows.get(0).unitIndex, units.size() - 1));
 		}
-		UnitDef display = displayUnits.get(displayIndex);
+		UnitDef display = units.get(displayIndex);
 		for (int rank = 0; rank < ranked.size(); rank++) {
 			int index = ranked.get(rank);
 			double more = best > 0 ? (values.get(index) - best) / best * 100 : 0;
@@ -790,7 +788,7 @@ public class PricePerUnitDialogBuilder {
 			Row source = sourceRows.get(index);
 			mSummary.append(labels.get(index)).append(": ")
 					.append(CurrencyHelper.formatAmount(source.currencyCode,
-							num(source.price)))
+							priceOf(source.price)))
 					.append(" / ").append(text(source.amount))
 					.append(sourceUnits.get(index).name)
 					.append(" = ")
@@ -837,7 +835,7 @@ public class PricePerUnitDialogBuilder {
 		return field.getText().toString().trim();
 	}
 
-	private double num(EditText field) {
+	private double priceOf(EditText field) {
 		return CurrencyHelper.parseAmount(mCode, text(field));
 	}
 

@@ -1,9 +1,8 @@
 <resources xmlns:android="http://schemas.android.com/apk/res/android">
-   <!--
-       Base application theme, dependent on API level. This theme is replaced
-       by AppBaseTheme from res/values-vXX/styles.xml on newer devices.
-   -->
-   <style name="AppBaseTheme" parent="Theme.AppCompat">
+   <!-- The versioned AppBaseTheme styles opt into supported system bar flags. -->
+   <style name="AppBaseTheme" parent="EquateWindow"/>
+
+   <style name="EquateWindow" parent="Theme.AppCompat">
       <item name="android:listDivider">@null</item>
       <!-- The window shows through behind the system bars, so it must be
            white in light theme and black in dark, not the dark AppCompat
@@ -12,8 +11,6 @@
       <item name="android:colorBackground">@color/app_background</item>
       <item name="android:statusBarColor">@color/app_background</item>
       <item name="android:navigationBarColor">@color/app_background</item>
-      <item name="android:windowLightStatusBar">true</item>
-      <item name="android:windowLightNavigationBar">true</item>
    </style>
 
    <style name="AppBaseTheme.NoActionBar">
