@@ -533,42 +533,51 @@ public class PricePerUnitDialogBuilder {
 		LinearLayout line = new LinearLayout(mContext);
 		line.setOrientation(LinearLayout.HORIZONTAL);
 		line.setGravity(Gravity.CENTER_VERTICAL);
-		line.setPadding(0, dp(2), 0, dp(2));
+		line.setPadding(0, dp(3), 0, dp(3));
 
 		TextView label = new TextView(mContext);
 		label.setText((char) ('A' + mRows.size()) + ".");
 		label.setTextColor(0xFF444444);
 		label.setTextSize(15);
+		label.setPadding(0, 0, dp(4), 0);
 		line.addView(label);
 
 		// Each item may be priced in its own currency; the results convert
 		// to item A's currency.  Show the symbol, or the code when it has no
 		// glyph, plus a chevron for the dropdown.
 		TextView currency = new TextView(mContext);
-		currency.setTextSize(12);
+		currency.setTextSize(14);
 		currency.setTextColor(0xFF444444);
-		currency.setPadding(dp(2), dp(4), dp(4), dp(4));
-		currency.setBackground(null);
-		line.addView(currency);
+		currency.setGravity(Gravity.CENTER);
+		currency.setPadding(dp(8), dp(4), dp(6), dp(4));
+		currency.setBackground(dropdownButtonBackground());
+		LinearLayout.LayoutParams currencyParams = new LinearLayout.LayoutParams(
+				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+		currencyParams.rightMargin = dp(6);
+		line.addView(currency, currencyParams);
 
 		EditText price = searchField("Price");
-		line.addView(price, new LinearLayout.LayoutParams(
-				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f));
+		LinearLayout.LayoutParams priceParams = new LinearLayout.LayoutParams(
+				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+		priceParams.rightMargin = dp(2);
+		line.addView(price, priceParams);
 
 		// A thin rule separates the two entries without reading as a slash.
 		View divider = new View(mContext);
 		divider.setBackgroundColor(0x33000000);
 		LinearLayout.LayoutParams dividerParams =
 				new LinearLayout.LayoutParams(dp(1), dp(18));
-		dividerParams.leftMargin = dp(4);
-		dividerParams.rightMargin = dp(4);
+		dividerParams.leftMargin = dp(6);
+		dividerParams.rightMargin = dp(6);
 		dividerParams.gravity = Gravity.CENTER_VERTICAL;
 		line.addView(divider, dividerParams);
 
 		EditText amount = searchField("Amount");
 		amount.setGravity(Gravity.END);
-		line.addView(amount, new LinearLayout.LayoutParams(
-				0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f));
+		LinearLayout.LayoutParams amountParams = new LinearLayout.LayoutParams(
+				0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f);
+		amountParams.leftMargin = dp(2);
+		line.addView(amount, amountParams);
 
 		// Plain text + chevron; the longest unit is "dozen", which must fit
 		// on one line with the chevron.
@@ -581,8 +590,10 @@ public class PricePerUnitDialogBuilder {
 		// values below it.
 		unit.setPadding(dp(4), dp(8), 0, dp(6));
 		unit.setBackground(null);
-		line.addView(unit, new LinearLayout.LayoutParams(
-				dp(66), ViewGroup.LayoutParams.WRAP_CONTENT));
+		LinearLayout.LayoutParams unitParams = new LinearLayout.LayoutParams(
+				dp(72), ViewGroup.LayoutParams.WRAP_CONTENT);
+		unitParams.leftMargin = dp(6);
+		line.addView(unit, unitParams);
 
 		final Row row = new Row(line, label, price, amount, unit, currency);
 		row.currencyCode = mCode;
@@ -874,5 +885,18 @@ public class PricePerUnitDialogBuilder {
 
 	private int dp(float value) {
 		return ViewUtils.dpToPx(mContext, value);
+	}
+
+	/**
+	 * Background for a dropdown button: a soft pill in Material style, a
+	 * chamfered rectangle in Edge style, matching the dropdown list itself.
+	 */
+	private Drawable dropdownButtonBackground() {
+		int color = ThemeHelper.isLight(mContext) ? 0x14000000 : 0x24FFFFFF;
+		if (StyleHelper.isEdge(mContext)) return StyleHelper.chamfer(mContext, color, 12);
+		GradientDrawable bg = new GradientDrawable();
+		bg.setColor(color);
+		bg.setCornerRadius(dp(100));
+		return bg;
 	}
 }
