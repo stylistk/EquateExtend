@@ -78,9 +78,11 @@ public class UnitType {
 		//note that no other type of unit is loaded
 		if (containsDynamicUnits()){
 			JSONArray jUnitArray = json.getJSONArray(JSON_UNIT_ARRAY);
-			for (int i = 0; i < jUnitArray.length(); i++) {
-				getUnit(i).loadJSON(jUnitArray.getJSONObject(i));
+			for (int i = 0; i < Math.min(jUnitArray.length(), mUnitArray.size()); i++) {
+				mUnitArray.get(i).loadJSON(jUnitArray.getJSONObject(i));
 			}
+			// Older saves may have been written with inconsistent BTC fractions.
+			syncFractionalCurrencies();
 		}
 
 		mCurrUnit = getUnitPosInUnitArray(json.getInt(JSON_CURR_UNIT_POS_IN_ARRAY));
@@ -94,6 +96,20 @@ public class UnitType {
 		}
 		//fill in the remaining if missing (if we added a unit)
 		fillUnitDisplayOrder();
+	}
+
+	/** Derive child rates and dates only after all parent quotes are available. */
+	public void syncFractionalCurrencies() {
+		for (Unit unit : mUnitArray) {
+			if (!(unit instanceof UnitCurrency)) continue;
+			UnitCurrency child = (UnitCurrency) unit;
+			if (!child.isFractionCurrency()) continue;
+			Unit parent = getUnit(child.getFractionParent());
+			if (parent instanceof UnitCurrency) {
+				child.updateFractionalValue(parent.getValue());
+				child.setUpdateDate(((UnitCurrency) parent).getUpdateDate());
+			}
+		}
 	}
 
 	/**

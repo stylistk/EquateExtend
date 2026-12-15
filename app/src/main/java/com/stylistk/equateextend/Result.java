@@ -3,6 +3,7 @@ package com.stylistk.equateextend;
 import com.stylistk.equateextend.unit.Unit;
 import com.stylistk.equateextend.unit.UnitCurrency;
 import com.stylistk.equateextend.unit.UnitHistCurrency;
+import com.stylistk.equateextend.unit.UnitType;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -161,17 +162,31 @@ public class Result {
 		mUnitTypeKey = unitTypeKey;
 		mContainsUnits = true;
 		mHasDynamicUnit = queryUnit.isDynamic() || answerUnit.isDynamic();
-		long rateTime = 0;
-		if (queryUnit.isDynamic())
-			rateTime = Math.max(rateTime, ((UnitCurrency) queryUnit).getTimeOfUpdate());
-		if (answerUnit.isDynamic())
-			rateTime = Math.max(rateTime, ((UnitCurrency) answerUnit).getTimeOfUpdate());
-		if (rateTime > 0) mTimestamp = rateTime;
+		// A cross rate is only as fresh as its older quote. USD is the
+		// fixed base and has no provider timestamp of its own.
+		long from = quoteTime(queryUnit);
+		long to = quoteTime(answerUnit);
+		mTimestamp = from > 0 && to > 0 ? Math.min(from, to) : Math.max(from, to);
 	}
 
-	/** Use the most recent rate refresh time when the units have no date. */
-	public void setRateUpdateTime(long time) {
-		if (mHasDynamicUnit && time > 0) mTimestamp = time;
+	private static long quoteTime(Unit unit) {
+		if (!(unit instanceof UnitCurrency)
+				|| UnitCurrency.DEFAULT_CURRENCY.equals(unit.getAbbreviation())) return 0;
+		return ((UnitCurrency) unit).getTimeOfUpdate();
+	}
+
+	/** Older single-unit calculations saved the button position instead of the unit index. */
+	void restoreUnitPositions(UnitType type) {
+		if (type == null) return;
+		mQueryUnitPosInUnitArray = resolvePosition(type, mQueryUnitPosInUnitArray, mQueryUnitText);
+		mAnswerUnitPosInUnitArray = resolvePosition(type, mAnswerUnitPosInUnitArray, mAnswerUnitText);
+	}
+
+	private static int resolvePosition(UnitType type, int saved, String abbreviation) {
+		Unit current = type.getUnitPosInUnitArray(saved);
+		if (current != null && current.getAbbreviation().equals(abbreviation)) return saved;
+		Unit match = type.getUnit(abbreviation);
+		return match == null ? saved : type.findUnitPosInUnitArray(match);
 	}
 
 	public String getAnswerText() {

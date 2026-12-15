@@ -33,6 +33,24 @@ public class CurrencyFormatTest extends TestCase {
 		assertEquals(1000.0, CurrencyHelper.parseAmount("EUR", "1,000"), 1e-9);
 	}
 
+	public void testQuantityRetainsPrecisionIndependentOfMoneyGrouping() {
+		assertEquals(0.125, CurrencyHelper.parseQuantity("0.125"), 0);
+		assertEquals(0.125, CurrencyHelper.parseQuantity("0,125"), 0);
+		assertEquals(1.0, CurrencyHelper.parseQuantity("1.000"), 0);
+		assertEquals(0.00025, CurrencyHelper.parseQuantity(".00025"), 0);
+		assertEquals(0.0, CurrencyHelper.parseQuantity("1.2.3"), 0);
+		assertEquals(0.0, CurrencyHelper.parseQuantity(""), 0);
+		assertEquals(0.125, CurrencyHelper.parseQuantity("٠٫١٢٥"), 0);
+	}
+
+	public void testIdenticalWeightsRankByPrice() {
+		double a = CurrencyHelper.parseAmount("USD", "5") / CurrencyHelper.parseQuantity("0.125");
+		double b = CurrencyHelper.parseAmount("USD", "4") / (CurrencyHelper.parseQuantity("125") * .001);
+		assertEquals(40.0, a, 0);
+		assertEquals(32.0, b, 0);
+		assertTrue(b < a);
+	}
+
 	public void testEmptyAndJunkParseToZero() {
 		assertEquals(0.0, CurrencyHelper.parseAmount("USD", ""), 1e-9);
 		assertEquals(0.0, CurrencyHelper.parseAmount("USD", "abc"), 1e-9);

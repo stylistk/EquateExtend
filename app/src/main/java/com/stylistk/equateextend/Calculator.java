@@ -44,9 +44,6 @@ public class Calculator {
 	//main expression
 	private Expression mExpression;
 
-	//object that handles all the math
-	private Solver mSolver;
-
 	//string of results; this will be directly manipulated by ResultListFragment
 	private List<Result> mResultList;
 
@@ -62,14 +59,13 @@ public class Calculator {
 
 
 	private boolean mIsTestCalc = false;
+	private final Solver mSolver = new Solver(intCalcPrecision);
 	private Preview mPreview;
 
 	//------THIS IS FOR TESTING ONLY-----------------
 	private Calculator(Resources mockResources) {
 		mResultList = new ArrayList<>();
 		mExpression = new Expression(DISPLAY_PRECISION);
-		//mMcOperate = new MathContext(intCalcPrecision);
-		mSolver = new Solver(intCalcPrecision);
 
 		// try passing a dummy context, make sure we don't actually use Unit Type
 		// in test
@@ -77,8 +73,6 @@ public class Calculator {
 		mIsTestCalc = true;
 		mPreferences = new Preferences();
 
-		//load the calculating precision
-		mSolver = new Solver(intCalcPrecision);
 		mPreview = new Preview(mSolver);
 	}
 
@@ -101,10 +95,6 @@ public class Calculator {
 		mExpression = new Expression(DISPLAY_PRECISION);
 		//set the unit type to length by default
 		mPreferences = new Preferences();
-
-		//load the calculating precision
-		mSolver = new Solver(intCalcPrecision);
-
 
 		mPreview = new Preview(mSolver);
 
@@ -169,6 +159,10 @@ public class Calculator {
 
 			mUnitTypeList = new UnitTypeList(mAppContext.getResources(),
 					  jObjState.getJSONObject(JSON_UNIT_TYPE_LIST));
+			for (Result result : mResultList) {
+				if (result.containsUnits())
+					result.restoreUnitPositions(mUnitTypeList.get(result.getUnitTypeKey()));
+			}
 
 		} catch (FileNotFoundException e) {
 			// we will ignore this one, since it happens when we start fresh
@@ -211,11 +205,9 @@ public class Calculator {
 	public void resetCalc() {
 		mResultList.clear();
 		mExpression = new Expression(DISPLAY_PRECISION);
+		mSolver.setDegrees(true);
 		mPreview = new Preview(mSolver);
 		mPreferences = new Preferences();
-
-		//load the calculating precision
-		mSolver = new Solver(intCalcPrecision);
 
 		mUnitTypeList.initialize();
 	}
@@ -250,9 +242,11 @@ public class Calculator {
 		mSolver.setDegrees(degrees);
 	}
 
-	/** Force the angle mode, for tests without an Android context. */
-	void setAngleDegrees(boolean degrees) {
+	/** Changing modes must refresh the pending calculation without adding history. */
+	public void setAngleDegrees(boolean degrees) {
 		mSolver.setDegrees(degrees);
+		if (!mExpression.isSolved() && !mExpression.isEmpty() && !mExpression.isOnlyValidNumber())
+			mPreview.set(new Expression(mExpression), Expression.NumFormat.NORMAL);
 	}
 
 	/**
@@ -392,7 +386,6 @@ public class Calculator {
 		// (overrides that from solve)
 		mResultList.get(mResultList.size() - 1).setResultUnit(fromUnit, fromUnitPos,
 				  toUnit, toUnitPos, mUnitTypeList.getCurrentKey());
-		applyRateUpdateTime();
 		//load the final value into the result list
 		mResultList.get(mResultList.size() - 1).setAnswerWithSep(mExpression.toString());
 	}
@@ -431,23 +424,12 @@ public class Calculator {
 		if (isUnitSelected()){
 			//load units into result list (this will also set contains unit flag
 			Unit toUnit = getCurrUnitType().getCurrUnit();
-			int toUnitPos = getCurrUnitType().getCurrUnitButtonPos();
+			int toUnitPos = getCurrUnitType().findUnitPosInUnitArray(toUnit);
 			mResultList.get(mResultList.size() - 1).setResultUnit(toUnit, toUnitPos,
 					  toUnit, toUnitPos, mUnitTypeList.getCurrentKey());
-			applyRateUpdateTime();
 		}
 		return true;
 	}
-
-	/** Stamp the result with the latest rate refresh so history shows it. */
-	private void applyRateUpdateTime() {
-		if (mResultList.isEmpty()) return;
-		java.util.Date lastUpdate = mUnitTypeList.getCurrent().getLastUpdateTime();
-		if (lastUpdate != null) {
-			mResultList.get(mResultList.size() - 1).setRateUpdateTime(lastUpdate.getTime());
-		}
-	}
-
 
 	/**
 	 * Clear function for the calculator
@@ -491,7 +473,7 @@ public class Calculator {
 	 * @param forced should update be forced without waiting for time-out
 	 */
 	public void refreshAllDynamicUnits(boolean forced) {
-		//JUnit tests can't find AsynTask class, so skip it for test calc
+		//Skip Android network and UI work for the test calculator.
 		if (!mIsTestCalc)
 			mUnitTypeList.refreshDynamicUnits(mAppContext, forced);
 	}

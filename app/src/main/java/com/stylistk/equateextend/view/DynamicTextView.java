@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Paint;
 import android.util.AttributeSet;
-import android.widget.TextView;
+import androidx.appcompat.widget.AppCompatTextView;
 
 import com.stylistk.equateextend.R;
 
@@ -13,7 +13,7 @@ import com.stylistk.equateextend.R;
  * a certain size before going to two lines.  Min size will be specified in the
  * XML.  Created by Evan on 12/10/2016.
  */
-public class DynamicTextView extends TextView {
+public class DynamicTextView extends AppCompatTextView {
 	private float mTextSize = 0f;
 	private float mMinTextSize;
 

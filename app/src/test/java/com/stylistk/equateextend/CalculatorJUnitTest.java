@@ -1,13 +1,22 @@
 package com.stylistk.equateextend;
 
 import android.content.res.Resources;
+import android.text.Html;
+
+import com.stylistk.equateextend.unit.UnitCurrency;
+import com.stylistk.equateextend.unit.UnitType;
 
 import junit.framework.TestCase;
 
+import org.mockito.MockedStatic;
+
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.util.Date;
 
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 public class CalculatorJUnitTest extends TestCase {
@@ -41,6 +50,76 @@ public class CalculatorJUnitTest extends TestCase {
 
 	protected void tearDown() throws Exception {
 		super.tearDown();
+	}
+
+	private double convert(String type, String amount, String from, String to) {
+		Calculator calc = getTestCalc();
+		calc.getUnitTypeList().setCurrent(type);
+		UnitType units = calc.getCurrUnitType();
+		loadStringToCalc(amount, calc);
+		calc.convertFromTo(units.getUnit(from), units.getUnit(to));
+		return Double.parseDouble(calc.toString());
+	}
+
+	public void testPaceConversions() {
+		assertEquals(8.04672, convert("key_speed", "5", "min/km", "min/mi"), 1e-10);
+		assertEquals(5.0, convert("key_speed", "8.04672", "min/mi", "min/km"), 1e-10);
+		assertEquals(12.0, convert("key_speed", "5", "min/km", "kph"), 1e-10);
+		assertEquals(5.0, convert("key_speed", "12", "kph", "min/km"), 1e-10);
+		assertEquals(0.0, convert("key_speed", "0", "min/km", "min/mi"), 0);
+	}
+
+	public void testEnergyAndTorqueScales() {
+		assertEquals(12.0, convert("key_energy", "1", "ft-lb", "in-lb"), 1e-10);
+		assertEquals(1.0, convert("key_energy", "12", "in-lb", "ft-lb"), 1e-10);
+		assertEquals(100.0, convert("key_torque", "1", "dyn m", "dyn cm"), 1e-10);
+		assertEquals(1e7, convert("key_torque", "1", "Nm", "dyn cm"), 1e-8);
+	}
+
+	public void testOfflineCurrencyFractions() {
+		assertEquals(1e8, convert("key_currency", "1", "BTC", "SAT"), 1e-6);
+		assertEquals(1000.0, convert("key_currency", "1", "BTC", "mBTC"), 1e-10);
+		assertEquals(1e5, convert("key_currency", "1", "mBTC", "SAT"), 1e-8);
+		assertEquals(1e9, convert("key_currency", "1", "ETH", "GWEI"), 1e-5);
+	}
+
+	public void testHistoryUsesOriginalUnitAfterButtonReorder() {
+		Calculator calc = getTestCalc();
+		calc.getUnitTypeList().setCurrent("key_len");
+		UnitType length = calc.getCurrUnitType();
+		length.swapUnits(0, 1);
+		loadStringToCalc("2+3", calc);
+		length.selectUnit(0);
+		calc.parseKeyPressed("=");
+		Result result = calc.getResultList().get(0);
+		assertEquals("ft", result.getAnswerUnitText());
+		assertSame(length.getUnit("ft"), length.getUnitPosInUnitArray(result.getAnswerUnitPos()));
+		assertSame(length.getUnit("ft"), length.getUnitPosInUnitArray(result.getQueryUnitPos()));
+	}
+
+	public void testRestoreLegacyHistoryWithButtonIndex() {
+		UnitType length = getTestCalc().getUnitTypeList().get("key_len");
+		Result saved = new Result("2+3", "5");
+		saved.setResultUnit(length.getUnit("ft"), 0, length.getUnit("ft"), 0, "key_len");
+		saved.restoreUnitPositions(length);
+		assertEquals(1, saved.getQueryUnitPos());
+		assertEquals(1, saved.getAnswerUnitPos());
+	}
+
+	public void testHistoryUsesActualQuotesRatherThanBatchTime() {
+		Calculator calc = getTestCalc();
+		calc.getUnitTypeList().setCurrent("key_currency");
+		UnitType currencies = calc.getCurrUnitType();
+		UnitCurrency eur = (UnitCurrency) currencies.getUnit("EUR");
+		UnitCurrency btc = (UnitCurrency) currencies.getUnit("BTC");
+		eur.setUpdateDate(new Date(2000));
+		btc.setUpdateDate(new Date(1000));
+		currencies.setLastUpdateTime(new Date(3000));
+		calc.convertFromTo(btc, eur);
+		assertEquals(1000L, calc.getResultList().get(0).getTimestampMillis());
+		((UnitCurrency) currencies.getUnit("USD")).setUpdateDate(new Date(1));
+		calc.convertFromTo(eur, currencies.getUnit("USD"));
+		assertEquals(2000L, calc.getResultList().get(1).getTimestampMillis());
 	}
 
 	public void testParseKeyPressed() {
@@ -545,6 +624,60 @@ public class CalculatorJUnitTest extends TestCase {
 	private void assertResultNear(double expected, Calculator calc) {
 		double actual = Double.parseDouble(calc.toString());
 		assertEquals(expected, actual, 1e-9);
+	}
+
+	public void testPowerOfFunctionResult() {
+		Calculator calc = getTestCalc();
+		loadTokensToCalc(new String[]{"sin(", "30", ")", "^2", "="}, calc);
+		assertResultNear(0.25, calc);
+		loadTokensToCalc(new String[]{"c", "cos(", "60", ")", "^", "2", "="}, calc);
+		assertResultNear(0.25, calc);
+		loadTokensToCalc(new String[]{"c", "ln(", "eu", ")", "^2", "="}, calc);
+		assertResultNear(1, calc);
+		loadTokensToCalc(new String[]{"c", "2", "+", "sin(", "sqrt(", "900", ")", ")", "^2", "="}, calc);
+		assertResultNear(2.25, calc);
+	}
+
+	public void testSquareAfterEquals() {
+		Calculator calc = getTestCalc();
+		loadStringToCalc("2+3=", calc);
+		loadTokensToCalc(new String[]{"^2", "="}, calc);
+		assertResultNear(25, calc);
+		loadStringToCalc("2-5=", calc);
+		loadTokensToCalc(new String[]{"^2", "="}, calc);
+		assertResultNear(9, calc);
+	}
+
+	public void testSmallFunctionValuesAndExactTrigZeros() {
+		Calculator calc = getTestCalc();
+		loadTokensToCalc(new String[]{"exp(", "-", "30", ")", "="}, calc);
+		assertEquals(Math.exp(-30), Double.parseDouble(calc.toString()), 1e-26);
+		loadTokensToCalc(new String[]{"c", "sqrt(", "1E-26", ")", "="}, calc);
+		assertEquals(1e-13, Double.parseDouble(calc.toString()), 1e-26);
+		loadTokensToCalc(new String[]{"c", "cos(", "90", ")", "="}, calc);
+		assertEquals("0", calc.toString());
+		calc.setAngleDegrees(false);
+		loadTokensToCalc(new String[]{"c", "sin(", "pi", ")", "="}, calc);
+		assertEquals("0", calc.toString());
+		loadTokensToCalc(new String[]{"c", "sin(", "1E-14", ")", "="}, calc);
+		assertEquals(1e-14, Double.parseDouble(calc.toString()), 1e-27);
+	}
+
+	public void testAngleModeImmediatelyRefreshesPreviewAfterReset() {
+		Calculator calc = getTestCalc();
+		calc.resetCalc();
+		loadTokensToCalc(new String[]{"sin(", "30", ")"}, calc);
+		// Capture the text at the Android rendering boundary on the JVM.
+		try (MockedStatic<Html> html = mockStatic(Html.class)) {
+			calc.getPreviewText(0);
+			html.verify(() -> Html.fromHtml(startsWith("= 0.5<")));
+			calc.setAngleDegrees(false);
+			calc.getPreviewText(0);
+			html.verify(() -> Html.fromHtml(startsWith("= -0.988031624")));
+		}
+		assertTrue(calc.getResultList().isEmpty());
+		calc.parseKeyPressed("=");
+		assertResultNear(Math.sin(30), calc);
 	}
 
 	public void testMathFunctions() {

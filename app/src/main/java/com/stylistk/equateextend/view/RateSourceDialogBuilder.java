@@ -22,14 +22,13 @@ import android.widget.TextView;
 import com.stylistk.equateextend.Calculator;
 import com.stylistk.equateextend.CurrencyHelper;
 import com.stylistk.equateextend.R;
+import com.stylistk.equateextend.unit.updater.RateSources;
 import com.stylistk.equateextend.unit.updater.UnitUpdater;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Currency rate source priority dialog.  It is self-contained so it can be
@@ -41,14 +40,11 @@ public class RateSourceDialogBuilder {
 
     // Health check state per source: true = working, false = failed.
     private final Map<String, Boolean> mSourceHealth = new HashMap<>();
-    // Failed sources from the last fetch (persisted by UnitUpdater).
-    private final Set<String> mSourceFailed = new HashSet<>();
-    // Section containers and working orders, kept so the health check can
-    // rebuild the rows to show check / alert icons.
-    private LinearLayout mFiatSection;
-    private LinearLayout mCryptoSection;
-    private List<String> mFiatWorking;
-    private List<String> mCryptoWorking;
+    private final Map<String, TextView> mHealthIcons = new HashMap<>();
+    private RateSources mSources;
+    private String mHomeCode;
+    private boolean mRefreshOnDismiss;
+    private Thread mHealthCheck;
     // Refresh icon spin while a health check runs.
     private ImageView mRefreshButton;
     private ObjectAnimator mRefreshSpin;
@@ -68,24 +64,19 @@ public class RateSourceDialogBuilder {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
 
         // Remember which sources last failed so the draglist can show red alerts.
+        mSourceHealth.clear();
+        mHealthIcons.clear();
         String failedStr = prefs.getString("rate_source_last_failures", null);
         if (failedStr != null && !failedStr.isEmpty()) {
             for (String k : failedStr.split(",")) {
-                if (!k.isEmpty()) mSourceFailed.add(k);
+                if (!k.isEmpty()) mSourceHealth.put(k, false);
             }
         }
 
-        String[] fiat = {"floatrates", "frankfurter", "openerapi"};
-        String[] crypto = {"binance", "coinpaprika", "coinbase", "cryptocom",
-                "gemini", "kraken"};
-
-        List<String> fiatOrder = loadPriority(prefs,
-                PrefKeys.RATE_SOURCE_FIAT_PRIORITY_KEY, fiat);
-        List<String> cryptoOrder = loadPriority(prefs,
-                PrefKeys.RATE_SOURCE_CRYPTO_PRIORITY_KEY, crypto);
-
-        mFiatWorking = new ArrayList<>(fiatOrder);
-        mCryptoWorking = new ArrayList<>(cryptoOrder);
+        mSources = new RateSources(prefs);
+        mRefreshOnDismiss = false;
+        final String initialHome = CurrencyHelper.getHomeCode(mContext);
+        mHomeCode = initialHome;
 
         AlertDialog.Builder builder = new AlertDialog.Builder(mContext, R.style.AppTheme_Dialog);
 
@@ -156,21 +147,18 @@ public class RateSourceDialogBuilder {
         container.addView(rateLabel);
         container.addView(hint);
 
-        mFiatSection = new LinearLayout(mContext);
-        mFiatSection.setOrientation(LinearLayout.VERTICAL);
-        addSection(mFiatSection, prefs, R.string.rate_source_fiat_category, mFiatWorking);
-        container.addView(mFiatSection);
-
-        mCryptoSection = new LinearLayout(mContext);
-        mCryptoSection.setOrientation(LinearLayout.VERTICAL);
-        addSection(mCryptoSection, prefs, R.string.rate_source_crypto_category, mCryptoWorking);
-        container.addView(mCryptoSection);
+        addSection(container, R.string.rate_source_fiat_category, mSources.fiatOrder);
+        addSection(container, R.string.rate_source_crypto_category, mSources.cryptoOrder);
 
         builder.setView(container);
         builder.setPositiveButton(android.R.string.ok, (dialog, which) -> {
-            savePriority(prefs, PrefKeys.RATE_SOURCE_FIAT_PRIORITY_KEY, mFiatWorking);
-            savePriority(prefs, PrefKeys.RATE_SOURCE_CRYPTO_PRIORITY_KEY, mCryptoWorking);
-            forceRefreshRates();
+            SharedPreferences.Editor editor = prefs.edit();
+            mRefreshOnDismiss = mSources.writeChanges(prefs, editor);
+            boolean homeChanged = !initialHome.equals(mHomeCode);
+            if (homeChanged) CurrencyHelper.putHomeCode(editor, mHomeCode);
+            editor.apply();
+
+            if (homeChanged && mOnHomeCurrencyChanged != null) mOnHomeCurrencyChanged.run();
         });
         builder.setNegativeButton(android.R.string.cancel, null);
         AlertDialog alertDialog = builder.show();
@@ -180,13 +168,21 @@ public class RateSourceDialogBuilder {
         if (okButton != null) okButton.setTextColor(Color.BLACK);
         if (cancelButton != null) cancelButton.setTextColor(Color.BLACK);
         ViewUtils.applyDialogSideMargin(alertDialog, mContext, 36);
-        // Toasts raised while this dialog is open ("Checking sources...") must
-        // draw above its dimmed background, so route them into the dialog's
-        // own window until it is dismissed.
+        // Keep any rate update feedback above the dialog's dimmed background.
         if (alertDialog.getWindow() != null) {
             ViewUtils.pushOverlayRoot((ViewGroup) alertDialog.getWindow().getDecorView());
-            alertDialog.setOnDismissListener(d -> ViewUtils.popOverlayRoot());
         }
+        alertDialog.setOnDismissListener(d -> {
+            if (alertDialog.getWindow() != null) ViewUtils.popOverlayRoot();
+            if (mHealthCheck != null) mHealthCheck.interrupt();
+            mHealthCheck = null;
+            stopRefreshSpin();
+            // Immediate feedback (e.g. no sources selected) needs the activity's
+            // overlay, not the dialog window that is being removed.
+            if (mRefreshOnDismiss) {
+                Calculator.getCalculator(mContext.getApplicationContext()).refreshAllDynamicUnits(true);
+            }
+        });
     }
 
     /**
@@ -207,7 +203,7 @@ public class RateSourceDialogBuilder {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         TextView chip = new TextView(mContext);
-        chip.setText(CurrencyHelper.labelFor(CurrencyHelper.getHomeCode(mContext)) + " \u25BE");
+        chip.setText(CurrencyHelper.labelFor(mHomeCode) + " \u25BE");
         chip.setTextSize(16);
         chip.setTextColor(Color.BLACK);
         chip.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -217,32 +213,19 @@ public class RateSourceDialogBuilder {
         chip.setOnClickListener(v -> {
             final List<String> codes = CurrencyHelper.getCurrencyCodes(mContext);
             if (codes.isEmpty()) return;
-            String current = CurrencyHelper.getHomeCode(mContext);
             String[] items = new String[codes.size()];
             int selected = 0;
             for (int i = 0; i < codes.size(); i++) {
                 items[i] = CurrencyHelper.labelFor(codes.get(i));
-                if (codes.get(i).equals(current)) selected = i;
+                if (codes.get(i).equals(mHomeCode)) selected = i;
             }
             ViewUtils.showDropdown(chip, items, selected, index -> {
-                String code = codes.get(index);
-                CurrencyHelper.setHomeCode(mContext, code);
-                chip.setText(CurrencyHelper.labelFor(code) + " \u25BE");
-                if (mOnHomeCurrencyChanged != null) mOnHomeCurrencyChanged.run();
+                mHomeCode = codes.get(index);
+                chip.setText(CurrencyHelper.labelFor(mHomeCode) + " \u25BE");
             });
         });
         row.addView(chip);
         return row;
-    }
-
-    /**
-     * Build one category section: a section header followed by one row per
-     * source.  Each row is [checkbox] [source name] [drag handle].
-     */
-    private void addSection(LinearLayout container, SharedPreferences prefs,
-                            int titleRes, List<String> workingOrder) {
-        final ArrayList<View> rowViews = new ArrayList<>();
-        rebuildSection(container, prefs, titleRes, workingOrder, rowViews);
     }
 
     private static int indexOfRowAtYList(ArrayList<Float> baseY, float rawY) {
@@ -259,13 +242,13 @@ public class RateSourceDialogBuilder {
     }
 
     /**
-     * Rebuild one section's rows from the current working order, creating
-     * fresh views.
+     * Build one category section: a section header followed by one row per
+     * source.  Each row is [checkbox] [source name] [drag handle].
      */
-    private void rebuildSection(LinearLayout section, SharedPreferences prefs,
-                                int titleRes, List<String> workingOrder,
-                                final ArrayList<View> rowViews) {
-        section.removeAllViews();
+    private void addSection(LinearLayout container, int titleRes, List<String> workingOrder) {
+        LinearLayout section = new LinearLayout(mContext);
+        section.setOrientation(LinearLayout.VERTICAL);
+        container.addView(section);
         TextView header = new TextView(mContext);
         header.setText(titleRes);
         header.setTextSize(17);
@@ -273,19 +256,12 @@ public class RateSourceDialogBuilder {
         header.setTextColor(Color.BLACK);
         header.setPadding(24, 16, 0, 8);
         section.addView(header);
-        rowViews.clear();
-        int index = 0;
+        ArrayList<View> rowViews = new ArrayList<>();
         for (String key : workingOrder) {
-            LinearLayout row = buildSourceRow(prefs, key, index, workingOrder, rowViews,
-                    section, titleRes);
+            LinearLayout row = buildSourceRow(key, workingOrder, rowViews, section);
             section.addView(row);
             rowViews.add(row);
-            index++;
         }
-        // Rows rebuilt after a health check are fresh views, so Edge styling
-        // (its 24dp checkbox) must be applied again or they fall back to the
-        // Material checkbox and the rows grow.
-        StyleHelper.applyTree(section);
     }
 
     /**
@@ -293,14 +269,9 @@ public class RateSourceDialogBuilder {
      * drag handle floats the whole row under the finger; on release the row
      * is dropped at the closest position within this category.
      */
-    private LinearLayout buildSourceRow(SharedPreferences prefs,
-                                        String key, int index,
-                                        List<String> workingOrder,
+    private LinearLayout buildSourceRow(String key, List<String> workingOrder,
                                         final ArrayList<View> rowViews,
-                                        final LinearLayout section, int titleRes) {
-        // Every source is on by default.
-        boolean enabled = prefs.getBoolean(key, true);
-
+                                        final LinearLayout section) {
         LinearLayout row = new LinearLayout(mContext);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -313,11 +284,10 @@ public class RateSourceDialogBuilder {
 
         CheckBox cb = new CheckBox(mContext);
         cb.setButtonTintList(android.content.res.ColorStateList.valueOf(Color.BLACK));
-        cb.setChecked(enabled);
+        cb.setChecked(mSources.isEnabled(key));
         cb.setPadding(4, 0, 14, 0);
-        final String cbKey = key;
         cb.setOnCheckedChangeListener((buttonView, isChecked) ->
-                prefs.edit().putBoolean(cbKey, isChecked).apply());
+                mSources.setEnabled(key, isChecked));
 
         TextView tvName = new TextView(mContext);
         tvName.setText(getSourceTitle(key));
@@ -345,6 +315,7 @@ public class RateSourceDialogBuilder {
                 new LinearLayout.LayoutParams(ViewUtils.dpToPx(mContext, 34),
                         ViewUtils.dpToPx(mContext, 24));
         healthIcon.setLayoutParams(healthParams);
+        mHealthIcons.put(key, healthIcon);
         updateHealthIcon(healthIcon, key);
 
         TextView dragHandle = new TextView(mContext);
@@ -407,7 +378,7 @@ public class RateSourceDialogBuilder {
                             int target = indexOfRowAtYList(baseY, releaseY);
                             if (target < 0) target = 0;
                             if (target >= workingOrder.size()) target = workingOrder.size() - 1;
-                            if (target != dragIndex) {
+                            if (action == MotionEvent.ACTION_UP && target != dragIndex) {
                                 String moved = workingOrder.remove(dragIndex);
                                 workingOrder.add(target, moved);
                                 final int finalTarget = target;
@@ -436,80 +407,29 @@ public class RateSourceDialogBuilder {
         return row;
     }
 
-    private List<String> loadPriority(SharedPreferences prefs, String key, String[] defaults) {
-        List<String> order = new ArrayList<>();
-        String str = prefs.getString(key, null);
-        if (str != null && !str.isEmpty()) {
-            for (String k : str.split(",")) {
-                // Drop sources that no longer exist (e.g. a removed provider).
-                if (k != null && !k.isEmpty() && !order.contains(k)
-                        && java.util.Arrays.asList(defaults).contains(k)) order.add(k);
-            }
-        }
-        for (String k : defaults) {
-            if (!order.contains(k)) order.add(k);
-        }
-        return order;
-    }
-
-    private void savePriority(SharedPreferences prefs, String key, List<String> order) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < order.size(); i++) {
-            if (i > 0) sb.append(",");
-            sb.append(order.get(i));
-        }
-        prefs.edit().putString(key, sb.toString()).apply();
-    }
-
-    /** Force an immediate currency rate refresh (user toggled/reordered sources). */
-    private void forceRefreshRates() {
-        Calculator.getCalculator(mContext.getApplicationContext()).refreshAllDynamicUnits(true);
-        ViewUtils.toastLong(R.string.rate_source_auto_updated, mContext);
-    }
-
-    /** Rebuild both sections so health icons reflect the latest state. */
-    private void rebuildSections() {
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
-        mFiatSection.removeAllViews();
-        mCryptoSection.removeAllViews();
-        addSection(mFiatSection, prefs, R.string.rate_source_fiat_category, mFiatWorking);
-        addSection(mCryptoSection, prefs, R.string.rate_source_crypto_category, mCryptoWorking);
-    }
-
-    /**
-     * Check whether every enabled source can fetch rates.  Runs on a
-     * background thread; results are posted back to the UI thread and shown
-     * as green check or red alert icons next to each source name.
-     */
+    /** Test the current draft without saving it or rebuilding the draggable rows. */
     private void runHealthCheck() {
+        List<String> enabled = mSources.enabledSources();
         startRefreshSpin();
-
-        new Thread(() -> {
-            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(mContext);
-            String[] allSources = {
-                    "floatrates", "frankfurter", "openerapi",
-                    "binance", "coinpaprika", "coinbase", "cryptocom", "gemini", "kraken"
-            };
-            List<String> enabled = new ArrayList<>();
-            for (String key : allSources) {
-                if (prefs.getBoolean(key, true)) enabled.add(key);
+        mHealthCheck = new Thread(() -> {
+            Map<String, Boolean> results = new HashMap<>();
+            for (String key : enabled) {
+                if (Thread.currentThread().isInterrupted()) return;
+                results.put(key, UnitUpdater.testSource(key));
             }
-
-            final Map<String, Boolean> results = new HashMap<>();
-            try {
-                for (String key : enabled) {
-                    results.put(key, UnitUpdater.testSource(mContext, key));
+            Thread check = Thread.currentThread();
+            mRefreshButton.post(() -> {
+                if (mHealthCheck != check) return;
+                mHealthCheck = null;
+                mSourceHealth.clear();
+                mSourceHealth.putAll(results);
+                for (Map.Entry<String, TextView> icon : mHealthIcons.entrySet()) {
+                    updateHealthIcon(icon.getValue(), icon.getKey());
                 }
-            } finally {
-                mFiatSection.post(() -> {
-                    mSourceFailed.clear();
-                    mSourceHealth.clear();
-                    mSourceHealth.putAll(results);
-                    rebuildSections();
-                    stopRefreshSpin();
-                });
-            }
-        }).start();
+                stopRefreshSpin();
+            });
+        });
+        mHealthCheck.start();
     }
 
     /** Spin the refresh icon until the health check posts its result. */
@@ -536,27 +456,11 @@ public class RateSourceDialogBuilder {
 
     /** Set the health icon for one source row. */
     private void updateHealthIcon(TextView icon, String key) {
-        if (mSourceFailed.contains(key)) {
-            icon.setText("\u26A0"); // warning sign (solid triangle)
-            icon.setTextColor(0xFFCC0000);
-            icon.setTextSize(17);
-            icon.setVisibility(View.VISIBLE);
-            return;
-        }
         Boolean healthy = mSourceHealth.get(key);
-        if (healthy != null && healthy) {
-            icon.setText("\u2713"); // check mark
-            icon.setTextColor(0xFF00AA00);
-            icon.setTextSize(17);
-            icon.setVisibility(View.VISIBLE);
-        } else if (healthy != null && !healthy) {
-            icon.setText("\u26A0");
-            icon.setTextColor(0xFFCC0000);
-            icon.setTextSize(17);
-            icon.setVisibility(View.VISIBLE);
-        } else {
-            icon.setVisibility(View.INVISIBLE);
-        }
+        icon.setVisibility(healthy == null ? View.INVISIBLE : View.VISIBLE);
+        if (healthy == null) return;
+        icon.setText(healthy ? "\u2713" : "\u26A0");
+        icon.setTextColor(healthy ? 0xFF00AA00 : 0xFFCC0000);
     }
 
     private String getSourceTitle(String key) {
