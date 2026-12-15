@@ -188,6 +188,7 @@
    </string-array>
 
    <!-- Currency Rate Sources settings -->
+   <string name="bill_invalid_people">Enter at least 1 person.</string>
    <string name="rate_source_title">Currency Rate Sources</string>
    <string name="rate_source_subtitle">Choose which services to fetch rates from</string>
    <string name="rate_source_no_selection">No source selected!</string>

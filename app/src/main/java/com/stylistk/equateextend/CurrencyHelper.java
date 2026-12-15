@@ -121,6 +121,29 @@ public final class CurrencyHelper {
 		}
 	}
 
+	/** An ungrouped measurement can have more than two decimal places. */
+	public static double parseQuantity(String text) {
+		if (text == null) return 0;
+		String input = text.trim();
+		StringBuilder number = new StringBuilder();
+		boolean decimal = false;
+		for (int i = 0; i < input.length(); i++) {
+			char ch = input.charAt(i);
+			int digit = Character.digit(ch, 10);
+			if (digit >= 0) number.append(digit);
+			else if (!decimal && (ch == '.' || ch == ',' || ch == '\u066B')) {
+				number.append('.');
+				decimal = true;
+			} else return 0;
+		}
+		try {
+			double value = Double.parseDouble(number.toString());
+			return Double.isInfinite(value) ? 0 : value;
+		} catch (NumberFormatException ignored) {
+			return 0;
+		}
+	}
+
 	/** The currency type that holds every fiat and crypto rate. */
 	public static UnitType currencyType(Context context) {
 		if (context == null) return null;
