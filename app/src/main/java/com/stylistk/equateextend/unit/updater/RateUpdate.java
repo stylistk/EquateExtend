@@ -77,13 +77,12 @@ final class RateUpdate {
 			Unit unit = currencies.getUnitPosInUnitArray(i);
 			if (!(unit instanceof UnitCurrency)) continue;
 			UnitCurrency currency = (UnitCurrency) unit;
-			boolean fraction = currency.isFractionCurrency();
-			Entry quote = rates.get(fraction ? currency.getFractionParent() : currency.getAbbreviation());
+			Entry quote = rates.get(currency.getAbbreviation());
 			if (quote == null) continue;
-			if (fraction) currency.updateFractionalValue(quote.price);
-			else currency.setValue(quote.price);
+			currency.setValue(quote.price);
 			currency.setUpdateDate(quote.date);
 		}
+		currencies.syncFractionalCurrencies();
 		return true;
 	}
 }

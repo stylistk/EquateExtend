@@ -169,6 +169,10 @@ public class Calculator {
 
 			mUnitTypeList = new UnitTypeList(mAppContext.getResources(),
 					  jObjState.getJSONObject(JSON_UNIT_TYPE_LIST));
+			for (Result result : mResultList) {
+				if (result.containsUnits())
+					result.restoreUnitPositions(mUnitTypeList.get(result.getUnitTypeKey()));
+			}
 
 		} catch (FileNotFoundException e) {
 			// we will ignore this one, since it happens when we start fresh
@@ -392,7 +396,6 @@ public class Calculator {
 		// (overrides that from solve)
 		mResultList.get(mResultList.size() - 1).setResultUnit(fromUnit, fromUnitPos,
 				  toUnit, toUnitPos, mUnitTypeList.getCurrentKey());
-		applyRateUpdateTime();
 		//load the final value into the result list
 		mResultList.get(mResultList.size() - 1).setAnswerWithSep(mExpression.toString());
 	}
@@ -431,23 +434,12 @@ public class Calculator {
 		if (isUnitSelected()){
 			//load units into result list (this will also set contains unit flag
 			Unit toUnit = getCurrUnitType().getCurrUnit();
-			int toUnitPos = getCurrUnitType().getCurrUnitButtonPos();
+			int toUnitPos = getCurrUnitType().findUnitPosInUnitArray(toUnit);
 			mResultList.get(mResultList.size() - 1).setResultUnit(toUnit, toUnitPos,
 					  toUnit, toUnitPos, mUnitTypeList.getCurrentKey());
-			applyRateUpdateTime();
 		}
 		return true;
 	}
-
-	/** Stamp the result with the latest rate refresh so history shows it. */
-	private void applyRateUpdateTime() {
-		if (mResultList.isEmpty()) return;
-		java.util.Date lastUpdate = mUnitTypeList.getCurrent().getLastUpdateTime();
-		if (lastUpdate != null) {
-			mResultList.get(mResultList.size() - 1).setRateUpdateTime(lastUpdate.getTime());
-		}
-	}
-
 
 	/**
 	 * Clear function for the calculator

@@ -74,6 +74,19 @@ public class RateUpdateTest {
 		assertEquals(date, sat.getUpdateDate());
 	}
 
+	@Test public void fiatOnlyRefreshReconcilesStaleFractionsWithoutRedatingBitcoin() {
+		Date bitcoinDate = btc.getUpdateDate();
+		sat.setValue(12.0);
+		sat.setUpdateDate(new Date(1));
+		update.fetch(Arrays.asList("frankfurter", "kraken"),
+				key -> "frankfurter".equals(key) ? quote("EUR", 0.91) : null);
+		assertTrue(update.applyTo(currencies));
+		assertEquals(1e8, sat.getValue() / btc.getValue(), 1e-6);
+		assertEquals(bitcoinDate, sat.getUpdateDate());
+		assertEquals(bitcoinDate, btc.getUpdateDate());
+		assertEquals(date, eur.getUpdateDate());
+	}
+
 	@Test public void allFailuresLeaveRatesAndTimestampsAlone() {
 		Date previous = eur.getUpdateDate();
 		List<String> sources = Arrays.asList("floatrates", "frankfurter", "openerapi", "binance");
