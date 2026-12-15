@@ -43,6 +43,7 @@ public class RateSourceDialogBuilder {
     private final Map<String, TextView> mHealthIcons = new HashMap<>();
     private RateSources mSources;
     private String mHomeCode;
+    private boolean mRefreshOnDismiss;
     private Thread mHealthCheck;
     // Refresh icon spin while a health check runs.
     private ImageView mRefreshButton;
@@ -73,6 +74,7 @@ public class RateSourceDialogBuilder {
         }
 
         mSources = new RateSources(prefs);
+        mRefreshOnDismiss = false;
         final String initialHome = CurrencyHelper.getHomeCode(mContext);
         mHomeCode = initialHome;
 
@@ -151,15 +153,12 @@ public class RateSourceDialogBuilder {
         builder.setView(container);
         builder.setPositiveButton(android.R.string.ok, (dialog, which) -> {
             SharedPreferences.Editor editor = prefs.edit();
-            boolean refresh = mSources.writeChanges(prefs, editor);
+            mRefreshOnDismiss = mSources.writeChanges(prefs, editor);
             boolean homeChanged = !initialHome.equals(mHomeCode);
             if (homeChanged) CurrencyHelper.putHomeCode(editor, mHomeCode);
             editor.apply();
 
             if (homeChanged && mOnHomeCurrencyChanged != null) mOnHomeCurrencyChanged.run();
-            if (refresh) {
-                Calculator.getCalculator(mContext.getApplicationContext()).refreshAllDynamicUnits(true);
-            }
         });
         builder.setNegativeButton(android.R.string.cancel, null);
         AlertDialog alertDialog = builder.show();
@@ -178,6 +177,11 @@ public class RateSourceDialogBuilder {
             if (mHealthCheck != null) mHealthCheck.interrupt();
             mHealthCheck = null;
             stopRefreshSpin();
+            // Immediate feedback (e.g. no sources selected) needs the activity's
+            // overlay, not the dialog window that is being removed.
+            if (mRefreshOnDismiss) {
+                Calculator.getCalculator(mContext.getApplicationContext()).refreshAllDynamicUnits(true);
+            }
         });
     }
 
