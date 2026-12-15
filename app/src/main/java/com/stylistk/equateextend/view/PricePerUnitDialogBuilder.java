@@ -9,6 +9,7 @@ import android.preference.PreferenceManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.SpannableString;
@@ -547,10 +548,10 @@ public class PricePerUnitDialogBuilder {
 		// glyph, plus a chevron for the dropdown.
 		TextView currency = new TextView(mContext);
 		currency.setTextSize(14);
-		currency.setTextColor(0xFF444444);
+		currency.setTextColor(Color.BLACK);
 		currency.setGravity(Gravity.CENTER);
 		currency.setPadding(dp(8), dp(4), dp(6), dp(4));
-		currency.setBackground(dropdownButtonBackground());
+		currency.setBackground(currencyButtonBackground());
 		LinearLayout.LayoutParams currencyParams = new LinearLayout.LayoutParams(
 				ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 		currencyParams.rightMargin = dp(6);
@@ -558,7 +559,7 @@ public class PricePerUnitDialogBuilder {
 
 		EditText price = searchField("Price");
 		LinearLayout.LayoutParams priceParams = new LinearLayout.LayoutParams(
-				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f);
 		priceParams.rightMargin = dp(2);
 		line.addView(price, priceParams);
 
@@ -590,8 +591,10 @@ public class PricePerUnitDialogBuilder {
 		// values below it.
 		unit.setPadding(dp(4), dp(8), 0, dp(6));
 		unit.setBackground(null);
+		// Five characters ("count", "dozen", "fl oz") plus the chevron and
+		// a little padding: no wider than the longest unit needs.
 		LinearLayout.LayoutParams unitParams = new LinearLayout.LayoutParams(
-				dp(72), ViewGroup.LayoutParams.WRAP_CONTENT);
+				dp(58), ViewGroup.LayoutParams.WRAP_CONTENT);
 		unitParams.leftMargin = dp(6);
 		line.addView(unit, unitParams);
 
@@ -888,11 +891,21 @@ public class PricePerUnitDialogBuilder {
 	}
 
 	/**
-	 * Background for a dropdown button: a soft pill in Material style, a
-	 * chamfered rectangle in Edge style, matching the dropdown list itself.
+	 * Background for the currency dropdown: the brand amber.  The pressed
+	 * state brightens in light mode and darkens in dark mode, so the
+	 * highlight stays visible against either dialog background.  The shape
+	 * follows the visual style, matching the dropdown list.
 	 */
-	private Drawable dropdownButtonBackground() {
-		int color = ThemeHelper.isLight(mContext) ? 0x14000000 : 0x24FFFFFF;
+	private Drawable currencyButtonBackground() {
+		int pressed = ThemeHelper.isLight(mContext) ? 0xFFFFD34D : 0xFFD99E00;
+		StateListDrawable states = new StateListDrawable();
+		states.addState(new int[]{android.R.attr.state_pressed}, buttonShape(pressed));
+		states.addState(new int[]{}, buttonShape(StyleHelper.AMBER));
+		return states;
+	}
+
+	/** Rounded pill in Material style, chamfered rectangle in Edge style. */
+	private Drawable buttonShape(int color) {
 		if (StyleHelper.isEdge(mContext)) return StyleHelper.chamfer(mContext, color, 12);
 		GradientDrawable bg = new GradientDrawable();
 		bg.setColor(color);
