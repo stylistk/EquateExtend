@@ -1,17 +1,22 @@
 package com.stylistk.equateextend;
 
 import android.content.res.Resources;
+import android.text.Html;
 
 import com.stylistk.equateextend.unit.UnitCurrency;
 import com.stylistk.equateextend.unit.UnitType;
 
 import junit.framework.TestCase;
 
+import org.mockito.MockedStatic;
+
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.Date;
 
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 public class CalculatorJUnitTest extends TestCase {
@@ -619,6 +624,60 @@ public class CalculatorJUnitTest extends TestCase {
 	private void assertResultNear(double expected, Calculator calc) {
 		double actual = Double.parseDouble(calc.toString());
 		assertEquals(expected, actual, 1e-9);
+	}
+
+	public void testPowerOfFunctionResult() {
+		Calculator calc = getTestCalc();
+		loadTokensToCalc(new String[]{"sin(", "30", ")", "^2", "="}, calc);
+		assertResultNear(0.25, calc);
+		loadTokensToCalc(new String[]{"c", "cos(", "60", ")", "^", "2", "="}, calc);
+		assertResultNear(0.25, calc);
+		loadTokensToCalc(new String[]{"c", "ln(", "eu", ")", "^2", "="}, calc);
+		assertResultNear(1, calc);
+		loadTokensToCalc(new String[]{"c", "2", "+", "sin(", "sqrt(", "900", ")", ")", "^2", "="}, calc);
+		assertResultNear(2.25, calc);
+	}
+
+	public void testSquareAfterEquals() {
+		Calculator calc = getTestCalc();
+		loadStringToCalc("2+3=", calc);
+		loadTokensToCalc(new String[]{"^2", "="}, calc);
+		assertResultNear(25, calc);
+		loadStringToCalc("2-5=", calc);
+		loadTokensToCalc(new String[]{"^2", "="}, calc);
+		assertResultNear(9, calc);
+	}
+
+	public void testSmallFunctionValuesAndExactTrigZeros() {
+		Calculator calc = getTestCalc();
+		loadTokensToCalc(new String[]{"exp(", "-", "30", ")", "="}, calc);
+		assertEquals(Math.exp(-30), Double.parseDouble(calc.toString()), 1e-26);
+		loadTokensToCalc(new String[]{"c", "sqrt(", "1E-26", ")", "="}, calc);
+		assertEquals(1e-13, Double.parseDouble(calc.toString()), 1e-26);
+		loadTokensToCalc(new String[]{"c", "cos(", "90", ")", "="}, calc);
+		assertEquals("0", calc.toString());
+		calc.setAngleDegrees(false);
+		loadTokensToCalc(new String[]{"c", "sin(", "pi", ")", "="}, calc);
+		assertEquals("0", calc.toString());
+		loadTokensToCalc(new String[]{"c", "sin(", "1E-14", ")", "="}, calc);
+		assertEquals(1e-14, Double.parseDouble(calc.toString()), 1e-27);
+	}
+
+	public void testAngleModeImmediatelyRefreshesPreviewAfterReset() {
+		Calculator calc = getTestCalc();
+		calc.resetCalc();
+		loadTokensToCalc(new String[]{"sin(", "30", ")"}, calc);
+		// Capture the text at the Android rendering boundary on the JVM.
+		try (MockedStatic<Html> html = mockStatic(Html.class)) {
+			calc.getPreviewText(0);
+			html.verify(() -> Html.fromHtml(startsWith("= 0.5<")));
+			calc.setAngleDegrees(false);
+			calc.getPreviewText(0);
+			html.verify(() -> Html.fromHtml(startsWith("= -0.988031624")));
+		}
+		assertTrue(calc.getResultList().isEmpty());
+		calc.parseKeyPressed("=");
+		assertResultNear(Math.sin(30), calc);
 	}
 
 	public void testMathFunctions() {

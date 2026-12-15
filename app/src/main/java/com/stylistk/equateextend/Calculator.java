@@ -44,9 +44,6 @@ public class Calculator {
 	//main expression
 	private Expression mExpression;
 
-	//object that handles all the math
-	private Solver mSolver;
-
 	//string of results; this will be directly manipulated by ResultListFragment
 	private List<Result> mResultList;
 
@@ -62,14 +59,13 @@ public class Calculator {
 
 
 	private boolean mIsTestCalc = false;
+	private final Solver mSolver = new Solver(intCalcPrecision);
 	private Preview mPreview;
 
 	//------THIS IS FOR TESTING ONLY-----------------
 	private Calculator(Resources mockResources) {
 		mResultList = new ArrayList<>();
 		mExpression = new Expression(DISPLAY_PRECISION);
-		//mMcOperate = new MathContext(intCalcPrecision);
-		mSolver = new Solver(intCalcPrecision);
 
 		// try passing a dummy context, make sure we don't actually use Unit Type
 		// in test
@@ -77,8 +73,6 @@ public class Calculator {
 		mIsTestCalc = true;
 		mPreferences = new Preferences();
 
-		//load the calculating precision
-		mSolver = new Solver(intCalcPrecision);
 		mPreview = new Preview(mSolver);
 	}
 
@@ -101,10 +95,6 @@ public class Calculator {
 		mExpression = new Expression(DISPLAY_PRECISION);
 		//set the unit type to length by default
 		mPreferences = new Preferences();
-
-		//load the calculating precision
-		mSolver = new Solver(intCalcPrecision);
-
 
 		mPreview = new Preview(mSolver);
 
@@ -215,11 +205,9 @@ public class Calculator {
 	public void resetCalc() {
 		mResultList.clear();
 		mExpression = new Expression(DISPLAY_PRECISION);
+		mSolver.setDegrees(true);
 		mPreview = new Preview(mSolver);
 		mPreferences = new Preferences();
-
-		//load the calculating precision
-		mSolver = new Solver(intCalcPrecision);
 
 		mUnitTypeList.initialize();
 	}
@@ -254,9 +242,11 @@ public class Calculator {
 		mSolver.setDegrees(degrees);
 	}
 
-	/** Force the angle mode, for tests without an Android context. */
-	void setAngleDegrees(boolean degrees) {
+	/** Changing modes must refresh the pending calculation without adding history. */
+	public void setAngleDegrees(boolean degrees) {
 		mSolver.setDegrees(degrees);
+		if (!mExpression.isSolved() && !mExpression.isEmpty() && !mExpression.isOnlyValidNumber())
+			mPreview.set(new Expression(mExpression), Expression.NumFormat.NORMAL);
 	}
 
 	/**

@@ -316,18 +316,15 @@ public class Solver {
 				r = Math.exp(x);
 				break;
 			case "sin":
-				r = Math.sin(toRadians(x));
+				r = isHalfTurnMultiple(x) ? 0 : Math.sin(toRadians(x));
 				break;
 			case "cos":
-				r = Math.cos(toRadians(x));
+				r = isOddQuarterTurn(x) ? 0 : Math.cos(toRadians(x));
 				break;
-			case "tan": {
-				double rad = toRadians(x);
-				// tan is undefined at odd multiples of a quarter turn.
-				if (Math.abs(Math.cos(rad)) < 1e-12) return strInfinityError;
-				r = Math.tan(rad);
+			case "tan":
+				if (isOddQuarterTurn(x)) return strInfinityError;
+				r = isHalfTurnMultiple(x) ? 0 : Math.tan(toRadians(x));
 				break;
-			}
 			case "asin":
 				if (x < -1 || x > 1) return strSyntaxError;
 				r = fromRadians(Math.asin(x));
@@ -353,10 +350,17 @@ public class Solver {
 		}
 		if (Double.isNaN(r)) return strSyntaxError;
 		if (Double.isInfinite(r)) return strInfinityError;
-		// Trig results that should be zero come back as tiny noise
-		// (sin(180) = 1.2e-16), so snap them before display rounding.
-		if (Math.abs(r) < 1e-12) r = 0;
 		return BigDecimal.valueOf(r).toPlainString();
+	}
+
+	// Snap only known trig zeros. Tiny nonzero results are significant.
+	private boolean isHalfTurnMultiple(double x) {
+		return x % (mDegrees ? 180.0 : Math.PI) == 0;
+	}
+
+	private boolean isOddQuarterTurn(double x) {
+		double halfTurn = mDegrees ? 180.0 : Math.PI;
+		return Math.abs(x % halfTurn) == halfTurn / 2;
 	}
 
 	private double toRadians(double x) {
