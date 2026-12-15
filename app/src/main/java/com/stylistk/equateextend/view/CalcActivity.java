@@ -29,6 +29,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.google.android.material.navigation.NavigationView;
@@ -511,12 +512,13 @@ public class CalcActivity extends AppCompatActivity
 		applyNavigationTheme(settingsView);
 		// Keep the area behind the transparent system bars the same colour as
 		// the themed window, so light mode never shows a black bar strip.
-		View drawerRoot = findViewById(R.id.drawer_layout);
+		DrawerLayout drawerRoot = findViewById(R.id.drawer_layout);
 		if (drawerRoot != null) {
+			setupDrawerBackNavigation(drawerRoot);
 			drawerRoot.setBackgroundColor(ThemeHelper.isLight(this) ? Color.WHITE : Color.BLACK);
 			// In light mode the main screen is veiled white instead of being
 			// darkened, so the whole surface stays light behind the drawer.
-			((DrawerLayout) drawerRoot).setScrimColor(
+			drawerRoot.setScrimColor(
 					  ThemeHelper.isLight(this) ? 0x8CFFFFFF : 0x99000000);
 		}
 
@@ -1568,14 +1570,25 @@ public class CalcActivity extends AppCompatActivity
 		if (!ThemeHelper.applyNightMode(this)) recreate();
 	}
 
-	@Override
-	public void onBackPressed() {
-		DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
-		if (drawer.isDrawerOpen(GravityCompat.START)){
-			drawer.closeDrawer(GravityCompat.START);
-		} else {
-			super.onBackPressed();
-		}
+	/** Let the system handle Back normally whenever the drawer is closed. */
+	private void setupDrawerBackNavigation(DrawerLayout drawer) {
+		OnBackPressedCallback closeDrawer = new OnBackPressedCallback(false) {
+			@Override public void handleOnBackPressed() {
+				drawer.closeDrawer(GravityCompat.START);
+			}
+		};
+		getOnBackPressedDispatcher().addCallback(this, closeDrawer);
+		// Restoring an open drawer during the first layout skips onDrawerOpened.
+		drawer.post(() -> closeDrawer.setEnabled(drawer.isDrawerOpen(GravityCompat.START)));
+		drawer.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+			@Override public void onDrawerOpened(@NonNull View drawerView) {
+				closeDrawer.setEnabled(true);
+			}
+
+			@Override public void onDrawerClosed(@NonNull View drawerView) {
+				closeDrawer.setEnabled(false);
+			}
+		});
 	}
 
 	@Override

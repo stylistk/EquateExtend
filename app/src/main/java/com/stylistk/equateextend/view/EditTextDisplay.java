@@ -18,7 +18,7 @@ import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
 import android.text.Layout;
 import android.util.AttributeSet;
-import android.widget.EditText;
+import androidx.appcompat.widget.AppCompatEditText;
 import android.widget.Toast;
 
 import androidx.core.content.ContextCompat;
@@ -31,7 +31,7 @@ import com.stylistk.equateextend.SISuffixHelper;
 
 import java.util.ArrayList;
 
-public class EditTextDisplay extends EditText {
+public class EditTextDisplay extends AppCompatEditText {
 	private Calculator mCalc;
 	private Context mContext;
 

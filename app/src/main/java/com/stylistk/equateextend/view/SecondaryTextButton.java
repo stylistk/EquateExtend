@@ -6,11 +6,11 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import androidx.core.content.ContextCompat;
 import android.util.AttributeSet;
-import android.widget.Button;
+import androidx.appcompat.widget.AppCompatButton;
 
 import com.stylistk.equateextend.R;
 
-class SecondaryTextButton extends Button {
+class SecondaryTextButton extends AppCompatButton {
 	protected static final int SECONDARY_FONT_PERCENTAGE = 70;
 
 	protected float mTextX;
