@@ -74,9 +74,6 @@
    <string name="update_forced">Forced update on</string>
 
    <string name="update_error_internet">Update error: no internet connection</string>
-   <string name="update_error_parsing">Update error: XML parsing error</string>
-   <string name="update_error_timeout">Update error: internet connection timeout</string>
-   <string name="update_error_unknown">Error: unknown</string>
 
 
    <string name="words_units_up_to_date">Units up to date.</string>
@@ -215,7 +212,6 @@
    <string name="rate_source_priority_hint">Drag sources up or down to set fetch priority</string>
    <string name="rate_source_refresh">Check sources</string>
    <string name="rate_source_health_checking">Checking sources…</string>
-   <string name="rate_source_auto_updated">Rates auto-updated with new source selection.</string>
    <string name="ok">OK</string>
    <string name="history_handle_hide_keypad">Hide keypad</string>
    <string name="history_handle_show_keypad">Show keypad</string>

@@ -1355,7 +1355,12 @@ public class CalcActivity extends AppCompatActivity
 					showThemeDialog();
 				} else if (id == R.id.nav_currency_sources){
 					RateSourceDialogBuilder rateDialog = new RateSourceDialogBuilder(mAppContext);
-					rateDialog.setOnHomeCurrencyChanged(CalcActivity.this::updateCurrencyMenuItem);
+					rateDialog.setOnHomeCurrencyChanged(() -> {
+						updateCurrencyMenuItem();
+						// Rebind visible timestamps without scrolling history to the bottom.
+						if (mResultListFrag.getView() != null)
+							mResultListFrag.getListView().invalidateViews();
+					});
 					rateDialog.show();
 				} else if (id == R.id.nav_bill_split){
 					new BillSplitDialogBuilder(mAppContext).show();

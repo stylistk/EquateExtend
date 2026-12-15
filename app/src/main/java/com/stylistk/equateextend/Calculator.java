@@ -491,7 +491,7 @@ public class Calculator {
 	 * @param forced should update be forced without waiting for time-out
 	 */
 	public void refreshAllDynamicUnits(boolean forced) {
-		//JUnit tests can't find AsynTask class, so skip it for test calc
+		//Skip Android network and UI work for the test calculator.
 		if (!mIsTestCalc)
 			mUnitTypeList.refreshDynamicUnits(mAppContext, forced);
 	}

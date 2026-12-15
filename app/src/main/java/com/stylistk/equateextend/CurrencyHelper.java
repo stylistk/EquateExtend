@@ -166,9 +166,8 @@ public final class CurrencyHelper {
 		return codes.get(0);
 	}
 
-	public static void setHomeCode(Context context, String code) {
-		PreferenceManager.getDefaultSharedPreferences(context)
-				.edit().putString(PREF_HOME_CURRENCY, code).apply();
+	public static void putHomeCode(SharedPreferences.Editor editor, String code) {
+		editor.putString(PREF_HOME_CURRENCY, code);
 	}
 
 	/** Display symbol for a currency code, falling back to the code itself. */

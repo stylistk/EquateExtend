@@ -40,8 +40,7 @@ public class BinanceParser extends CurrencyURLParser {
 		HashMap<String, Entry> result = new HashMap<>();
 		Date now = new Date();
 
-		String priceStr = jObj.getString("price");
-		double priceUsd = Double.parseDouble(priceStr);
+		double priceUsd = jObj.getDouble("price");
 		// invert: we want BTC per USD (1/$'s)
 		double price = 1.0 / priceUsd;
 		Entry entry = new Entry(price, "BTC", now);

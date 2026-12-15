@@ -42,6 +42,7 @@ public class KrakenParser extends CurrencyURLParser {
 
 		JSONObject resultObj = jObj.getJSONObject("result");
 		// Kraken returns pair name as key, e.g. "XXBTZUSD"
+		if (resultObj.length() == 0) throw new JSONException("Missing Kraken ticker");
 		String pairKey = resultObj.keys().next();
 		JSONObject pair = resultObj.getJSONObject(pairKey);
 		// c array: [last trade price, last trade volume]
