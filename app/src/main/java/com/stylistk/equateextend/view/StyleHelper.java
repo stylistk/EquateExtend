@@ -26,6 +26,8 @@ import android.widget.ImageButton;
 import android.widget.RadioButton;
 import android.widget.TextView;
 
+import androidx.annotation.RequiresApi;
+
 import com.stylistk.equateextend.R;
 
 /**
@@ -198,7 +200,8 @@ public final class StyleHelper {
 	 */
 	private static Drawable chamferize(Context c, Drawable d) {
 		if (d == null) return null;
-		if (d instanceof StateListDrawable) {
+		// Older Android versions cannot enumerate a selector's states.
+		if (d instanceof StateListDrawable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
 			StateListDrawable s = (StateListDrawable) d;
 			StateListDrawable out = new StateListDrawable();
 			boolean changed = false;
@@ -225,6 +228,7 @@ public final class StyleHelper {
 		return d;
 	}
 
+	@RequiresApi(Build.VERSION_CODES.N)
 	private static boolean hasCorners(GradientDrawable g) {
 		if (g.getCornerRadius() > 0) return true;
 		float[] radii = g.getCornerRadii();
@@ -232,6 +236,7 @@ public final class StyleHelper {
 		return false;
 	}
 
+	@RequiresApi(Build.VERSION_CODES.N)
 	private static int solidColor(GradientDrawable g) {
 		ColorStateList cs = g.getColor();
 		if (cs == null) return 0;

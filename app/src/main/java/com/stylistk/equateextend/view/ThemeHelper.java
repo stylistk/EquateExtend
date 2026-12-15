@@ -104,9 +104,9 @@ public final class ThemeHelper {
 		window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS
 				| WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
 
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-			window.setStatusBarColor(barColor);
-			window.setNavigationBarColor(barColor);
+		window.setStatusBarColor(barColor);
+		window.setNavigationBarColor(barColor);
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			window.setNavigationBarDividerColor(barColor);
 		}
 
