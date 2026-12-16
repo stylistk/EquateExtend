@@ -6,6 +6,7 @@ import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.preference.PreferenceManager;
 import android.text.TextUtils;
 
@@ -28,6 +29,10 @@ import java.util.Map;
  */
 public class UnitUpdater {
 	private static final int UPDATE_TIMEOUT_MIN = 90;
+	// Two triggers can fire together (resume plus page selection); suppress the
+	// same no-sources warning while the previous toast is still on screen.
+	private static final long NO_SOURCE_TOAST_GAP_MS = 4000L;
+	private static long sLastNoSourceToastAt = 0L;
 	private final Context mContext;
 	private final SharedPreferences mPrefs;
 
@@ -45,7 +50,13 @@ public class UnitUpdater {
 
 		List<String> selected = new RateSources(mPrefs).enabledSources();
 		if (selected.isEmpty()) {
-			ViewUtils.toastLong(R.string.rate_source_no_selection, mContext);
+			// Fiat and crypto are reported together, since neither kind can
+			// update anything while every source is off.
+			long now = SystemClock.uptimeMillis();
+			if (now - sLastNoSourceToastAt >= NO_SOURCE_TOAST_GAP_MS) {
+				sLastNoSourceToastAt = now;
+				ViewUtils.toastLong(R.string.rate_source_no_currency_sources, mContext);
+			}
 			return;
 		}
 
@@ -99,7 +110,17 @@ public class UnitUpdater {
 		if (!RateSources.hasCrypto(selected))
 			ViewUtils.toastLong(R.string.rate_source_no_crypto_sources, mContext);
 
-		CharSequence text = mContext.getText(forced ? R.string.update_forced : R.string.update_at);
+		CharSequence text;
+		if (!forced) {
+			text = mContext.getText(R.string.update_at);
+		} else if (RateSources.hasFiat(selected) && !RateSources.hasCrypto(selected)) {
+			// Name only the kind of rates that could actually update.
+			text = mContext.getText(R.string.update_fiat);
+		} else if (RateSources.hasCrypto(selected) && !RateSources.hasFiat(selected)) {
+			text = mContext.getText(R.string.update_crypto);
+		} else {
+			text = mContext.getText(R.string.update_forced);
+		}
 		String stamp = new SimpleDateFormat("MMM d, yyyy, h:mm a", Locale.getDefault())
 				.format(ut.getLastUpdateTime());
 		ViewUtils.toastLong(text + " " + stamp, mContext);
