@@ -36,7 +36,7 @@ This is a fork of [Equate](https://github.com/EvanRespaut/Equate) by Evan Respau
 - Home currency setting for tool and formatting localization
 - Light and dark themes with different visual styles to choose from
 - Proportional bill splitting with optional currency conversion
-- Multi-dimension price comparison
+- Multi-dimension cross-currency price comparison
 
 ## Install
 
@@ -66,6 +66,12 @@ Release signing is read from `keystore.properties` in the project root (`storeFi
 The version lives in `version.properties` (`versionCode`, `versionName`), so local builds and F-Droid read the same values without running Gradle.
 
 ## Changelog
+
+### 2.2.1
+
+- Compare prices across different currencies
+- Fixed fractional amounts and currency rate fetching
+- Dialogs keep your input when you rotate the phone
 
 ### 2.2.0
 
