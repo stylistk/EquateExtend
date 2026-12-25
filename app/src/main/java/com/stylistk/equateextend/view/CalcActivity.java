@@ -150,6 +150,8 @@ public class CalcActivity extends AppCompatActivity
 	private static final String PREF_TOOL_ORDER = "drawer_tool_order";
 	// Last page shown on the unit strip, so a math page survives an app switch.
 	private static final String PREF_LAST_PAGE = "unit_last_page";
+	// One-time hint that long-pressing = opens the drawer.
+	private static final String PREF_EQUALS_TIP_SHOWN = "equals_long_press_tip_shown";
 	private static final String TOOL_PRICE = "price";
 	private static final String TOOL_BILL = "bill";
 	private LinearLayout mToolsList;
@@ -173,6 +175,10 @@ public class CalcActivity extends AppCompatActivity
 	private ValueAnimator mSheetAnimator;
 	private boolean mSheetCollapsed;
 	private boolean mSheetDragging;
+	// Latched while the sheet moves if history starts at its newest entry:
+	// mid-drag the newest entry can be clipped out of view, which would
+	// otherwise lose the pin before the sheet settles.
+	private boolean mSheetStickToBottom;
 	private float mSheetDownY;
 	private float mSheetStartFraction;
 	private float mSheetFraction;
@@ -185,6 +191,10 @@ public class CalcActivity extends AppCompatActivity
 	private int mSheetUnitHeight;
 	private int mSheetKeypadHeight;
 	private boolean mUnitViewHidden;
+	// Rotation is handled without recreating (see the manifest), so a dialog
+	// keeps its input.  When a dialog covers us, the layout switch waits for
+	// it to close.
+	private boolean mRecreateOnFocus;
 
 	/**
 	 * Draw the home currency into the Currencies icon, so the sidebar shows
@@ -804,7 +814,9 @@ public class CalcActivity extends AppCompatActivity
 
 		StyleHelper.applyActivity(this);
 
-		showWhatsNewDialog();
+		boolean showedWhatsNew = showWhatsNewDialog();
+		if (!showedWhatsNew)
+			showEqualsLongPressTip();
 
 		// A theme choice reloaded the activity: bring the theme dialog back so
 		// it looks like it never closed, with the new theme already applied.
@@ -1058,7 +1070,7 @@ public class CalcActivity extends AppCompatActivity
 	 * Helper function to create a show what's new dialog when user first opens
 	 * this version of the app
 	 */
-	private void showWhatsNewDialog() {
+	private boolean showWhatsNewDialog() {
 		SharedPreferences sharedPref = getSharedPreferences(PRIVATE_PREF, Context.MODE_PRIVATE);
 		int currentVersionNumber = 0;
 		String currentVersionName = "";
@@ -1089,6 +1101,8 @@ public class CalcActivity extends AppCompatActivity
 					  });
 
 			AlertDialog whatsNewDialog = builder.create();
+			// The equals-key hint waits until the changelog is out of the way.
+			whatsNewDialog.setOnDismissListener(d -> showEqualsLongPressTip());
 			whatsNewDialog.show();
 			StyleHelper.applyDialog(whatsNewDialog);
 			ViewUtils.applyDialogSideMargin(whatsNewDialog, this, 36);
@@ -1098,7 +1112,26 @@ public class CalcActivity extends AppCompatActivity
 
 			editor.putInt(VERSION_KEY, currentVersionNumber);
 			editor.apply();
+			return true;
 		}
+		return false;
+	}
+
+	/**
+	 * One-time hint that a long press on = opens the drawer. Shown on the first
+	 * launch after installing this build, then never again.
+	 */
+	private void showEqualsLongPressTip() {
+		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+		if (prefs.getBoolean(PREF_EQUALS_TIP_SHOWN, false)) return;
+
+		prefs.edit().putBoolean(PREF_EQUALS_TIP_SHOWN, true).apply();
+
+		View root = findViewById(android.R.id.content);
+		root.postDelayed(() -> {
+			if (!isFinishing())
+				ViewUtils.toastLong(getString(R.string.equals_long_press_tip), this);
+		}, 500);
 	}
 
 
@@ -1602,6 +1635,28 @@ public class CalcActivity extends AppCompatActivity
 	}
 
 	@Override
+	public void onConfigurationChanged(@NonNull Configuration newConfig) {
+		super.onConfigurationChanged(newConfig);
+		// Don't recreate while a dialog is on top: that would throw away what
+		// was typed into it.  With nothing in front, switch layouts at once.
+		if (hasWindowFocus())
+			recreate();
+		else
+			mRecreateOnFocus = true;
+	}
+
+	@Override
+	public void onWindowFocusChanged(boolean hasFocus) {
+		super.onWindowFocusChanged(hasFocus);
+		// The dialog that was up during rotation has closed, so the new
+		// orientation's layout can be applied now.
+		if (hasFocus && mRecreateOnFocus) {
+			mRecreateOnFocus = false;
+			recreate();
+		}
+	}
+
+	@Override
 	public void onResume() {
 		super.onResume();
 		// Lets toasts raised from background rate updates find this activity.
@@ -1848,6 +1903,12 @@ public class CalcActivity extends AppCompatActivity
 
 	private void setSheetFraction(float fraction) {
 		if (mBottomSheet == null) return;
+		// Shrinking the history viewport would leave the newest entries
+		// clipped below the keypad. When the list is already at its newest
+		// entry, keep it anchored there so it rides up with the sheet; a
+		// list scrolled up to older entries keeps its place.
+		if (mResultListFrag != null && mResultListFrag.isScrolledToBottom())
+			mSheetStickToBottom = true;
 		mSheetFraction = Math.max(0f, Math.min(1f, fraction));
 		int expanded = effectiveExpandedHeight();
 		int height = Math.round(expanded
@@ -1857,6 +1918,12 @@ public class CalcActivity extends AppCompatActivity
 		setSheetHeight(mSheetHandle, mSheetHandleBaseHeight
 				  + Math.round(mSheetHandleExtra * mSheetFraction));
 		updateSheetHandle();
+		if (mSheetStickToBottom && mResultListFrag != null)
+			mResultListFrag.scrollToBottom();
+		// At either end of travel the pin has been armed for the settling
+		// layout; the next move re-latches from the list's actual place.
+		if (mSheetFraction == 0f || mSheetFraction == 1f)
+			mSheetStickToBottom = false;
 	}
 
 	private void updateSheetHandle() {

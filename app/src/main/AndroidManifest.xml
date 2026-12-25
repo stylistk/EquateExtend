@@ -14,9 +14,12 @@
            android:name="com.samsung.android.sdk.multiwindow.enable"
            android:value="true"/>
 
+        <!-- Rotation is handled here (onConfigurationChanged) so open dialogs
+             keep their input; the layout is switched once no dialog is up. -->
         <activity
            android:name=".view.CalcActivity"
            android:label="@string/app_name"
+           android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
            android:windowSoftInputMode="stateHidden"
            android:theme="@style/Theme.PageIndicatorDefaults"
            android:exported="true">

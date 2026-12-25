@@ -558,8 +558,10 @@ public class PricePerUnitDialogBuilder {
 		line.addView(currency, currencyParams);
 
 		EditText price = searchField("Price");
+		// Price stays the wider field: a 6-digit price with a decimal still
+		// fits, while Amount gets enough to show its hint and a few digits.
 		LinearLayout.LayoutParams priceParams = new LinearLayout.LayoutParams(
-				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f);
+				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f);
 		priceParams.rightMargin = dp(2);
 		line.addView(price, priceParams);
 
@@ -575,8 +577,9 @@ public class PricePerUnitDialogBuilder {
 
 		EditText amount = searchField("Amount");
 		amount.setGravity(Gravity.END);
+		// An even share with Price: at 0.8 the "Amount" hint was clipped.
 		LinearLayout.LayoutParams amountParams = new LinearLayout.LayoutParams(
-				0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f);
+				0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
 		amountParams.leftMargin = dp(2);
 		line.addView(amount, amountParams);
 

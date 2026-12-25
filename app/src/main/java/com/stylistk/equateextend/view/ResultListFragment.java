@@ -11,7 +11,9 @@ import androidx.fragment.app.ListFragment;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.ArrayAdapter;
+import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -268,6 +270,70 @@ public class ResultListFragment extends ListFragment {
 				}
 			});
 		}
+	}
+
+	/** True when the newest entry is at least partly in view. */
+	public boolean isScrolledToBottom() {
+		if (!isAdded() || getView() == null || getListAdapter() == null
+				  || getListAdapter().getCount() == 0) return false;
+		return getListView().getLastVisiblePosition()
+				  == getListAdapter().getCount() - 1;
+	}
+
+	// While the history sheet moves, the list viewport grows and shrinks.
+	// Its own layout keeps the first visible entry anchored, which would
+	// strand the newest entries below the keypad when the sheet comes
+	// back up. Pinning re-anchors the newest entry to the bottom of the
+	// viewport on every layout until it sits flush there. setSelection
+	// cannot do this: the newest entry is already the selected one, so
+	// selecting it again scrolls nothing.
+	private boolean mPinToBottom;
+	private boolean mPinListenerRegistered;
+	private final ViewTreeObserver.OnGlobalLayoutListener mPinListener = () -> {
+		if (!mPinToBottom || !isAdded() || getView() == null
+				  || getListAdapter() == null
+				  || getListAdapter().getCount() == 0) return;
+		ListView list = getListView();
+		int lastPos = getListAdapter().getCount() - 1;
+		int childHeight = 0;
+		int lastBottom = Integer.MIN_VALUE;
+		for (int i = 0; i < list.getChildCount(); i++) {
+			View child = list.getChildAt(i);
+			if (childHeight == 0) childHeight = child.getHeight();
+			if (list.getPositionForView(child) == lastPos) {
+				childHeight = child.getHeight();
+				lastBottom = child.getBottom();
+			}
+		}
+		if (childHeight <= 0) return;
+		int visibleBottom = list.getHeight() - list.getPaddingBottom();
+		if (lastBottom != Integer.MIN_VALUE
+				  && Math.abs(lastBottom - visibleBottom) <= 1) {
+			mPinToBottom = false;
+			removePinListener();
+			return;
+		}
+		list.setSelectionFromTop(lastPos, visibleBottom - childHeight);
+	};
+
+	private void removePinListener() {
+		if (!mPinListenerRegistered) return;
+		mPinListenerRegistered = false;
+		if (getView() == null) return;
+		ViewTreeObserver observer = getListView().getViewTreeObserver();
+		if (observer.isAlive()) observer.removeOnGlobalLayoutListener(mPinListener);
+	}
+
+	/** Keep the newest entry pinned to the bottom of the viewport. */
+	public void scrollToBottom() {
+		if (!isAdded() || getView() == null || getListAdapter() == null) return;
+		mPinToBottom = true;
+		ListView list = getListView();
+		if (!mPinListenerRegistered) {
+			mPinListenerRegistered = true;
+			list.getViewTreeObserver().addOnGlobalLayoutListener(mPinListener);
+		}
+		list.requestLayout();
 	}
 
 	/**
